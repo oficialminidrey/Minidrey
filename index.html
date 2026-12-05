@@ -64,7 +64,18 @@ h1,h2,h3,button,.chip{font-family:'Fredoka',sans-serif}
 .cant button{border:0;border-radius:50%;width:28px;height:28px;background:var(--rosa);color:#fff;font-size:1rem;cursor:pointer}
 .total{display:flex;justify-content:space-between;font-family:'Fredoka',sans-serif;font-size:1.3rem;margin-top:12px;color:var(--fuerte)}
 /* Nav */
-nav{position:sticky;top:0;z-index:5;display:flex;gap:8px;overflow-x:auto;padding:8px 2px 10px;background:linear-gradient(#fff0f8 75%,transparent)}
+#barra{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 2px 10px;background:linear-gradient(#fff0f8 75%,transparent)}
+nav{position:fixed;top:0;left:0;bottom:0;width:min(82vw,300px);z-index:25;display:flex;flex-direction:column;align-items:stretch;gap:8px;overflow-y:auto;padding:calc(14px + env(safe-area-inset-top,0px)) 14px calc(14px + env(safe-area-inset-bottom,0px));background:var(--crema);border-right:3px dashed var(--rosa);box-shadow:6px 0 0 rgba(240,64,143,.25);transform:translateX(-105%);visibility:hidden;transition:transform .25s,visibility 0s .25s}
+nav.abierto{transform:none;visibility:visible;transition:transform .25s}
+#nav .chip{width:100%;text-align:left}
+#nav .chip.car{margin-left:0}
+.menu-top{display:flex;justify-content:space-between;align-items:center;font-family:'Fredoka',sans-serif;font-size:1.3rem;color:var(--fuerte)}
+.menu-sec{font-family:'Fredoka',sans-serif;color:var(--lila);font-weight:700;margin-top:10px}
+#velo{position:fixed;inset:0;background:rgba(74,36,89,.45);z-index:24;opacity:0;pointer-events:none;transition:opacity .25s}
+#velo.on{opacity:1;pointer-events:auto}
+#nBurger{position:absolute;top:-8px;right:-8px;min-width:22px;height:22px;padding:0 5px;border-radius:999px;border:2px solid var(--fuerte);background:var(--sol);color:var(--tinta);font:600 .75rem 'Fredoka',sans-serif;display:grid;place-items:center}
+#nBurger[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){nav,#velo{transition:none}}
 .chip{flex:none;border:2px solid var(--rosa);background:#fff;color:var(--fuerte);border-radius:999px;padding:8px 16px;font-size:1rem;font-weight:600;cursor:pointer}
 .chip.on{background:var(--fuerte);color:#fff;border-color:var(--fuerte)}
 .chip.yo{background:var(--sol);border-color:var(--sol);color:var(--tinta)}
@@ -116,6 +127,12 @@ textarea{min-height:80px;resize:vertical}
 .t-num{font-family:'Fredoka',sans-serif;font-size:2rem;font-weight:700;text-align:center;color:var(--fuerte);background:var(--suave);border-radius:16px;padding:8px;margin:8px 0}
 .t-lin{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dotted var(--rosa)}
 .t-nota{font-size:.85rem;text-align:center;color:var(--lila)}
+.buscarfila{display:flex;gap:10px;align-items:flex-end}
+.burger{position:relative;flex:none;width:48px;height:48px;padding:0;border-radius:14px;border:3px solid var(--fuerte);background:var(--crema);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;cursor:pointer;box-shadow:0 3px 0 var(--fuerte)}
+.burger span{display:block;width:22px;height:3px;border-radius:3px;background:var(--fuerte)}
+.burger.on{background:var(--suave)}
+#panelCats{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px}
+#panelCats[hidden]{display:none}
 #btnMusica{position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:48px;height:48px;padding:0;border-radius:50%;border:3px solid var(--fuerte);background:var(--crema);font-size:1.4rem;cursor:pointer;z-index:15;box-shadow:0 3px 0 var(--fuerte)}
 #btnMusica.pulsa{animation:latir 1.2s infinite}
 @keyframes latir{50%{transform:scale(1.12)}}
@@ -137,14 +154,21 @@ textarea{min-height:80px;resize:vertical}
   <div class="hola">¡Hola! Soy Dreydis 💕</div>
 </header>
 
-<nav id="nav">
+<div id="barra">
+  <button class="burger" id="btnMenu" aria-label="Abrir menú" aria-expanded="false" aria-controls="nav"><span></span><span></span><span></span><b id="nBurger" hidden>0</b></button>
+  <button class="chip yo" id="btnSesion">Iniciar sesión</button>
+</div>
+<div id="velo"></div>
+<nav id="nav" aria-label="Menú">
+  <div class="menu-top"><span>Menú 🎀</span><button class="btn mini rojo" id="btnCerrarMenu" aria-label="Cerrar menú" style="margin:0">✕</button></div>
   <button class="chip on" data-v="inicio">🏠 Inicio</button>
   <button class="chip" data-v="catalogo">🛍️ Catálogo</button>
   <button class="chip" data-v="foro">💬 Comunidad</button>
   <button class="chip" data-v="pedidos" id="tabPedidos" hidden>🧾 Pedidos</button>
   <button class="chip" data-v="panel" id="tabPanel" hidden>⚙️ Panel</button>
-  <button class="chip car" id="btnCarrito" aria-label="Abrir carrito">🛒 <span id="nCarrito">0</span></button>
-  <button class="chip yo" id="btnSesion">Iniciar sesión</button>
+  <button class="chip car" id="btnCarrito" aria-label="Abrir carrito">🛒 Carrito <span id="nCarrito">0</span></button>
+  <div class="menu-sec">Categorías</div>
+  <div id="panelCats"></div>
 </nav>
 
 <!-- INICIO -->
@@ -160,7 +184,10 @@ textarea{min-height:80px;resize:vertical}
 
 <!-- CATALOGO -->
 <section class="vista" id="v-catalogo">
-  <div class="card"><label for="buscar">Buscar productos 🔍</label><input id="buscar" placeholder="Escribe un nombre o categoría"></div>
+  <div class="card">
+    <label for="buscar" style="margin-top:0">Buscar productos 🔍</label><input id="buscar" placeholder="Escribe un nombre o categoría">
+    <div id="catActiva"></div>
+  </div>
   <div class="grid" id="productos"></div>
 </section>
 
@@ -414,6 +441,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 let user = null, isAdmin = false, registro = false;
 let productos = [], anuncios = [], posts = [];
 let pedidos = [], filtroPed = 'pendiente', offPedidos = null;
+let catSel = '';
 
 function aviso(t){const a=$('#aviso');a.textContent=t;a.style.display='block';clearTimeout(aviso.t);aviso.t=setTimeout(()=>a.style.display='none',6000)}
 function ver(v){document.querySelectorAll('.vista').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));document.querySelectorAll('#nav .chip[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
@@ -544,11 +572,40 @@ function stockDe(p){return p&&Number.isFinite(p.stock)?p.stock:null}
 function tarjeta(p){const s=stockDe(p);return `<article class="prod"><div class="foto">${p.foto?`<img src="${esc(p.foto)}" alt="${esc(p.nombre)}">`:'🎀'}</div><div class="info"><span class="cat">${esc(p.categoria)}</span><h3>${esc(p.nombre)}</h3><p class="desc">${esc(p.descripcion)}</p><span class="precio">${dinero(p.precio)}</span>${s!==null?`<span class="stock ${s<=0?'agotado':''}">${s<=0?'Agotado':'Quedan '+s}</span>`:''}<br><button class="btn mini" data-cart="add:${p.id}" ${s!==null&&s<=0?'disabled':''}>Agregar 🛒</button>${isAdmin?`<button class="btn mini sec" data-stock-prod="${p.id}">Stock</button><button class="btn mini rojo" data-del-prod="${p.id}">Eliminar</button>`:''}</div></article>`}
 function pintarProductos(){
   const q=($('#buscar').value||'').toLowerCase();
-  const lista=productos.filter(p=>(p.nombre+' '+p.categoria).toLowerCase().includes(q));
+  const cats=categorias();
+  if(catSel && !cats.some(c=>c.k===catSel)) catSel='';
+  const lista=productos.filter(p=>(!catSel||claveCat(p.categoria)===catSel)&&(p.nombre+' '+(p.categoria||'')).toLowerCase().includes(q));
+  $('#panelCats').innerHTML=`<button class="chip ${catSel?'':'on'}" data-cat="">Todas (${productos.length})</button>`+cats.map(c=>`<button class="chip ${c.k===catSel?'on':''}" data-cat="${esc(c.k)}">${esc(c.n)} (${c.c})</button>`).join('');
+  const act=cats.find(c=>c.k===catSel);
+  $('#catActiva').innerHTML=act?`<p style="margin:10px 0 0">Categoría: <span class="chip on">${esc(act.n)}</span> <button class="btn mini sec" data-cat="">Quitar filtro</button></p>`:'';
   $('#productos').innerHTML=lista.map(tarjeta).join('')||'<div class="vacio" style="grid-column:1/-1">Aún no hay productos. ¡Pronto llegarán cositas lindas! 🧸</div>';
   $('#novedades').innerHTML=productos.slice(0,4).map(tarjeta).join('')||'<div class="vacio" style="grid-column:1/-1">Muy pronto verás productos aquí 🌟</div>';
 }
 $('#buscar').oninput=pintarProductos;
+function claveCat(c){return String(c||'General').trim().toLowerCase()}
+function categorias(){
+  const m=new Map();
+  productos.forEach(p=>{const k=claveCat(p.categoria),e=m.get(k)||{k,n:String(p.categoria||'General').trim()||'General',c:0};e.c++;m.set(k,e)});
+  return [...m.values()].sort((a,b)=>a.n.localeCompare(b.n,'es'));
+}
+function menu(abrir){
+  $('#nav').classList.toggle('abierto',abrir); $('#velo').classList.toggle('on',abrir);
+  $('#btnMenu').classList.toggle('on',abrir); $('#btnMenu').setAttribute('aria-expanded',String(abrir));
+  $('#btnMenu').setAttribute('aria-label',abrir?'Cerrar menú':'Abrir menú');
+}
+$('#btnMenu').onclick=()=>menu(!$('#nav').classList.contains('abierto'));
+$('#velo').onclick=()=>menu(false);
+$('#btnCerrarMenu').onclick=()=>menu(false);
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') menu(false); });
+$('#nav').addEventListener('click',e=>{
+  const c=e.target.closest('.chip'); if(!c) return;
+  menu(false);
+  if(c.dataset.v!==undefined || c.dataset.cat!==undefined) window.scrollTo({top:0});
+});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-cat]'); if(!b) return;
+  catSel=b.dataset.cat; ver('catalogo'); pintarProductos();
+});
 document.addEventListener('click',async e=>{
   const sp=e.target.dataset.stockProd, dp=e.target.dataset.delProd, da=e.target.dataset.delAnu, dpo=e.target.dataset.delPost, lk=e.target.dataset.like, cm=e.target.dataset.coment;
   try{
@@ -619,6 +676,7 @@ function guardarCarrito(){ try{ localStorage.setItem('minidrey_carrito', JSON.st
 function pintarCarrito(){
   const it = Object.values(carrito), n = it.reduce((a,i)=>a+i.cant,0), total = it.reduce((a,i)=>a+i.cant*i.precio,0);
   $('#nCarrito').textContent = n;
+  $('#nBurger').textContent = n; $('#nBurger').hidden = !n;
   $('#itemsCarrito').innerHTML = it.map(i=>{
     const p = productos.find(x=>x.id===i.id);
     return `<div class="item"><div class="mini-foto">${p&&p.foto?`<img src="${esc(p.foto)}" alt="">`:'🎀'}</div>
