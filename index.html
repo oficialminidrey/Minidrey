@@ -97,8 +97,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .vista{display:none}.vista.on{display:block}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
 .prod{background:#fff;border:2px solid var(--rosa);border-radius:26px;overflow:hidden;display:flex;flex-direction:column}
-.prod .foto{aspect-ratio:1;background:var(--suave);display:grid;place-items:center;font-size:3rem}
-.prod img{width:100%;height:100%;object-fit:cover;display:block}
+.prod .foto{aspect-ratio:1;background:#fff;display:grid;place-items:center;font-size:3rem}
+.prod img{width:100%;height:100%;object-fit:contain;display:block;background:#fff}
 .prod .info{padding:10px 12px 12px}
 .prod h3{margin:0;font-size:1.05rem}
 .precio{display:inline-block;margin-top:6px;background:var(--sol);padding:2px 12px;border-radius:999px;font-family:'Fredoka';font-weight:600}
@@ -155,8 +155,8 @@ textarea{min-height:80px;resize:vertical}
 #dGalWrap{position:relative;background:#fff}
 #dGal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 #dGal::-webkit-scrollbar{display:none}
-.dsl{flex:none;width:100%;scroll-snap-align:center;aspect-ratio:1;max-height:72vh;display:grid;place-items:center;background:var(--suave);font-size:5rem}
-.dsl img{width:100%;height:100%;object-fit:contain;display:block;cursor:zoom-in;background:#fff}
+.dsl{flex:none;width:100%;scroll-snap-align:center;height:min(100vw,56vh,560px);display:grid;place-items:center;background:#fff;font-size:5rem}
+.dsl img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;display:block;background:#fff}
 #dCont{position:absolute;right:12px;bottom:12px;background:rgba(74,36,89,.75);color:#fff;border-radius:999px;padding:2px 12px;font-size:.85rem;font-family:'Fredoka',sans-serif;pointer-events:none}
 .dflecha{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.88);color:var(--fuerte);font-size:1.3rem;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.2)}
 #dPrev{left:8px}#dNext{right:8px}
@@ -623,7 +623,7 @@ function abrirDetalle(id){
   const p=productos.find(x=>x.id===id); if(!p)return;
   dId=id; dFotos=fotosDe(p); dQ=1;
   const s=stockDe(p), n=dFotos.length;
-  dGal.innerHTML=n?dFotos.map((f,k)=>`<div class="dsl"><img src="${esc(f)}" alt="${esc(p.nombre)}" data-zoom="${esc(id)}" data-i="${k}"></div>`).join(''):'<div class="dsl">🎀</div>';
+  dGal.innerHTML=n?dFotos.map((f,k)=>`<div class="dsl"><img src="${esc(f)}" alt="${esc(p.nombre)}"></div>`).join(''):'<div class="dsl">🎀</div>';
   $('#dMini').innerHTML=n>1?dFotos.map((f,k)=>`<button data-di="${k}" aria-label="Foto ${k+1}"><img src="${esc(f)}" alt=""></button>`).join(''):'';
   $('#dMini').hidden=n<2; $('#dPrev').hidden=$('#dNext').hidden=n<2;
   $('#dInfo').innerHTML=`<div id="dPrecio">${dinero(p.precio)}</div><h2 id="dNombre">${esc(p.nombre)}</h2><span class="cat">${esc(p.categoria)}</span>${s!==null?`<span class="stock ${s<=0?'agotado':''}">${s<=0?'Agotado':'Quedan '+s+' disponibles'}</span>`:''}${p.descripcion?`<p id="dDesc">${esc(p.descripcion)}</p>`:''}`;
