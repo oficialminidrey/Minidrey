@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Minidrey 🎀</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<!--
+REGLAS DE FIRESTORE (pégalas en Firebase > Firestore > Reglas):
+rules_version='2';
+service cloud.firestore{match /databases/{d}/documents{
+ function admin(){return request.auth!=null&&request.auth.token.email=='oficialminidrey@gmail.com'&&request.auth.token.email_verified==true;}
+ match /productos/{id}{allow read:if true;allow write:if admin();}
+ match /anuncios/{id}{allow read:if true;allow write:if admin();}
+ match /foro/{id}{
+  allow read:if true;
+  allow create:if request.auth!=null&&request.resource.data.uid==request.auth.uid;
+  allow update:if request.auth!=null&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes','comentarios']);
+  allow delete:if request.auth!=null&&(resource.data.uid==request.auth.uid||admin());}
+}}
+-->
+<style>
+:root{--rosa:#ff8fc7;--fuerte:#f0408f;--suave:#ffe3f1;--crema:#fff8fc;--lila:#8a4fbf;--tinta:#4a2459;--sol:#ffd84d;--menta:#9be8d0}
+*{box-sizing:border-box}
+html{scroll-padding-top:70px}
+body{margin:0;font-family:'Nunito',sans-serif;color:var(--tinta);background-color:#fff0f8;
+background-image:linear-gradient(90deg,rgba(255,143,199,.2) 50%,transparent 50%),linear-gradient(rgba(255,143,199,.2) 50%,transparent 50%);background-size:40px 40px;
+padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+h1,h2,h3,button,.chip{font-family:'Fredoka',sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:12px}
+/* Banner */
+.banner{position:relative;overflow:hidden;margin:10px 0 14px;height:clamp(300px,78vw,400px);background:linear-gradient(#ffe3f1,#fff8fc);border:3px dashed var(--rosa);border-radius:44px;box-shadow:0 0 0 6px #fff,0 8px 0 6px var(--rosa);display:grid;place-items:center}
+.nube{position:relative;z-index:3;pointer-events:none;text-align:center;padding:14px 22px 12px;background:var(--crema);border:3px dashed var(--rosa);border-radius:50px;box-shadow:0 0 0 5px rgba(255,255,255,.8)}
+.nube h1{margin:0;font-size:clamp(2.6rem,13vw,4.6rem);font-weight:700;line-height:1;color:var(--rosa);-webkit-text-stroke:3px var(--fuerte);paint-order:stroke fill;text-shadow:3px 4px 0 var(--fuerte)}
+.nube p{margin:6px 0 0;font-weight:700;color:var(--lila);font-size:.85rem}
+.pj{transform-origin:50% 100%;position:absolute;left:0;top:0;z-index:2;background:url(personajes.webp) no-repeat;background-size:400% 300%;cursor:pointer;touch-action:manipulation;will-change:transform;-webkit-tap-highlight-color:transparent}
+.sombra{position:absolute;left:0;top:0;z-index:1;border-radius:50%;background:rgba(240,64,143,.22);pointer-events:none}
+.corazon{position:absolute;z-index:4;font-size:1.4rem;pointer-events:none;animation:sube 1s ease-out forwards}
+@keyframes sube{to{transform:translateY(-60px) scale(1.4);opacity:0}}
+/* Nav */
+nav{position:sticky;top:0;z-index:5;display:flex;gap:8px;overflow-x:auto;padding:8px 2px 10px;background:linear-gradient(#fff0f8 75%,transparent)}
+.chip{flex:none;border:2px solid var(--rosa);background:#fff;color:var(--fuerte);border-radius:999px;padding:8px 16px;font-size:1rem;font-weight:600;cursor:pointer}
+.chip.on{background:var(--fuerte);color:#fff;border-color:var(--fuerte)}
+.chip.yo{margin-left:auto;background:var(--sol);border-color:var(--sol);color:var(--tinta)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--lila);outline-offset:2px}
+/* Tarjetas */
+.card{background:#fff;border:2px solid var(--rosa);border-radius:28px;padding:16px;margin-bottom:14px;box-shadow:0 5px 0 var(--suave)}
+.card h2,.card h3{margin:0 0 8px;color:var(--fuerte)}
+.vista{display:none}.vista.on{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.prod{background:#fff;border:2px solid var(--rosa);border-radius:26px;overflow:hidden;display:flex;flex-direction:column}
+.prod .foto{aspect-ratio:1;background:var(--suave);display:grid;place-items:center;font-size:3rem}
+.prod img{width:100%;height:100%;object-fit:cover;display:block}
+.prod .info{padding:10px 12px 12px}
+.prod h3{margin:0;font-size:1.05rem}
+.precio{display:inline-block;margin-top:6px;background:var(--sol);padding:2px 12px;border-radius:999px;font-family:'Fredoka';font-weight:600}
+.cat{font-size:.8rem;color:var(--lila);font-weight:700}
+.desc{font-size:.9rem;margin:4px 0 0}
+/* Publicidad */
+.anuncios{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 12px;scroll-snap-type:x mandatory}
+.anuncio{flex:none;width:min(82%,320px);scroll-snap-align:start;border-radius:28px;padding:16px;border:3px solid #fff;box-shadow:0 5px 0 var(--rosa);position:relative;overflow:hidden;min-height:130px}
+.anuncio h3{margin:0 0 4px;font-size:1.3rem}
+.anuncio img{width:100%;border-radius:18px;margin-top:8px;max-height:150px;object-fit:cover}
+/* Formularios */
+label{display:block;font-weight:700;margin:10px 0 4px;font-size:.9rem}
+input,textarea,select{width:100%;font:inherit;padding:10px 14px;border:2px solid var(--rosa);border-radius:18px;background:var(--crema);color:var(--tinta)}
+textarea{min-height:80px;resize:vertical}
+.btn{border:0;border-radius:999px;padding:10px 20px;font-size:1rem;font-weight:600;background:var(--fuerte);color:#fff;cursor:pointer;box-shadow:0 4px 0 #b32468;margin-top:12px}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #b32468}
+.btn.sec{background:var(--lila);box-shadow:0 4px 0 #5e3388}
+.btn.mini{padding:4px 12px;font-size:.85rem;margin:6px 6px 0 0;box-shadow:none}
+.btn.rojo{background:#d94b6a}
+.fila{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+/* Foro */
+.post .quien{display:flex;align-items:center;gap:8px;font-weight:700}
+.avatar{width:36px;height:36px;border-radius:50%;background:var(--rosa);display:grid;place-items:center;color:#fff;font-family:'Fredoka';font-weight:700}
+.post .hora{font-size:.75rem;color:#9b7aa8;font-weight:400}
+.post p{margin:10px 0;white-space:pre-wrap;word-break:break-word}
+.post img.f{width:100%;border-radius:20px;max-height:380px;object-fit:cover}
+.coment{background:var(--suave);border-radius:16px;padding:6px 12px;margin-top:6px;font-size:.9rem}
+.admin-tag{background:var(--lila);color:#fff;border-radius:999px;padding:0 8px;font-size:.7rem;margin-left:4px}
+/* Modal y aviso */
+.modal{position:fixed;inset:0;background:rgba(74,36,89,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+.modal.on{display:flex}
+.modal .card{width:min(100%,380px);margin:0;max-height:92vh;overflow:auto}
+#aviso{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--tinta);color:#fff;padding:10px 20px;border-radius:999px;z-index:30;display:none;max-width:90%;text-align:center}
+.vacio{text-align:center;padding:24px;color:var(--lila);font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="banner" id="banner">
+  <div class="nube"><h1>Minidrey</h1><p>Ternura, color y magia en cada detalle 💕</p></div>
+</header>
+
+<nav id="nav">
+  <button class="chip on" data-v="inicio">🏠 Inicio</button>
+  <button class="chip" data-v="catalogo">🛍️ Catálogo</button>
+  <button class="chip" data-v="foro">💬 Comunidad</button>
+  <button class="chip" data-v="panel" id="tabPanel" hidden>⚙️ Panel</button>
+  <button class="chip yo" id="btnSesion">Iniciar sesión</button>
+</nav>
+
+<!-- INICIO -->
+<section class="vista on" id="v-inicio">
+  <div class="anuncios" id="anuncios"></div>
+  <div class="card">
+    <h2>¿Quiénes somos? 🌸</h2>
+    <p>En Minidrey creamos un mundo lleno de ternura, color y magia, donde cada detalle hace feliz. Somos una comunidad llena de alegría, creatividad y mucho cariño.</p>
+    <p>Traemos los mejores productos para toda la familia, a tiempo y de manera eficiente y accesible. ¡Bienvenidos a Minidrey! 💗</p>
+  </div>
+  <div class="card"><h2>Novedades del catálogo ✨</h2><div class="grid" id="novedades"></div></div>
+</section>
+
+<!-- CATALOGO -->
+<section class="vista" id="v-catalogo">
+  <div class="card"><label for="buscar">Buscar productos 🔍</label><input id="buscar" placeholder="Escribe un nombre o categoría"></div>
+  <div class="grid" id="productos"></div>
+</section>
+
+<!-- FORO -->
+<section class="vista" id="v-foro">
+  <div class="card" id="nuevoPost">
+    <h2>Cuéntanos algo 💌</h2>
+    <textarea id="postTexto" maxlength="600" placeholder="Comparte una opinión, una foto o una pregunta"></textarea>
+    <label for="postFoto">Foto (opcional) 📸</label>
+    <input type="file" id="postFoto" accept="image/*">
+    <button class="btn" id="btnPost">Publicar</button>
+  </div>
+  <div id="posts"></div>
+</section>
+
+<!-- PANEL ADMIN -->
+<section class="vista" id="v-panel">
+  <div class="card">
+    <h2>Agregar producto 🎁</h2>
+    <label for="pNombre">Nombre</label><input id="pNombre" maxlength="60">
+    <div class="fila">
+      <div><label for="pPrecio">Precio</label><input id="pPrecio" type="number" min="0" step="0.01" inputmode="decimal"></div>
+      <div><label for="pCat">Categoría</label><input id="pCat" maxlength="30" placeholder="Peluches, ropa…"></div>
+    </div>
+    <label for="pDesc">Descripción</label><textarea id="pDesc" maxlength="300"></textarea>
+    <label for="pFoto">Foto</label><input type="file" id="pFoto" accept="image/*">
+    <button class="btn" id="btnProd">Guardar producto</button>
+  </div>
+  <div class="card">
+    <h2>Crear publicidad 📣</h2>
+    <label for="aTitulo">Título</label><input id="aTitulo" maxlength="50" placeholder="¡Oferta de fin de semana!">
+    <label for="aTexto">Mensaje</label><textarea id="aTexto" maxlength="200"></textarea>
+    <label for="aColor">Color</label>
+    <select id="aColor"><option value="#ffd1e8">Rosa</option><option value="#e3d4ff">Lila</option><option value="#c9f5e7">Menta</option><option value="#fff3b0">Amarillo</option></select>
+    <label for="aFoto">Foto (opcional)</label><input type="file" id="aFoto" accept="image/*">
+    <button class="btn sec" id="btnAnuncio">Publicar anuncio</button>
+    <div id="listaAnuncios" style="margin-top:12px"></div>
+  </div>
+</section>
+
+</div>
+
+<!-- Login -->
+<div class="modal" id="modal">
+  <div class="card">
+    <h2 id="mTitulo">Entra a Minidrey 🎀</h2>
+    <div id="campoNombre" hidden><label for="aNombre">Tu nombre</label><input id="aNombre" maxlength="30"></div>
+    <label for="aCorreo">Correo</label><input id="aCorreo" type="email" autocomplete="email">
+    <label for="aClave">Contraseña</label><input id="aClave" type="password" autocomplete="current-password" minlength="6">
+    <button class="btn" id="btnEntrar">Entrar</button>
+    <button class="btn sec" id="btnGoogle">Entrar con Google</button>
+    <p style="margin:14px 0 0"><button class="btn mini sec" id="btnModo">Crear cuenta nueva</button><button class="btn mini rojo" id="btnCerrar">Cerrar</button></p>
+  </div>
+</div>
+<div id="aviso" role="status"></div>
+
+<script>
+// ====== Personajes que caminan, brincan y hacen gracias en el banner ======
+(function(){
+  const ban=document.getElementById('banner'); if(!ban)return;
+  const N=11, COLS=4, quieto=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const L=[], r=(a,b)=>a+Math.random()*(b-a);
+  const tam=()=>Math.max(60,Math.min(92,ban.clientWidth/4.6));
+  for(let i=0;i<N;i++){
+    const sh=document.createElement('div'); sh.className='sombra'; ban.appendChild(sh);
+    const d=document.createElement('div'); d.className='pj'; d.setAttribute('role','img'); d.setAttribute('aria-label','Personaje kawaii');
+    d.style.backgroundPosition=((i%COLS)/(COLS-1)*100)+'% '+(Math.floor(i/COLS)/2*100)+'%';
+    ban.appendChild(d);
+    const a=r(0,6.283), v=r(25,55);
+    const p={d,sh,x:0,y:0,vx:Math.cos(a)*v,vy:Math.sin(a)*v*.6,f:r(0,6.28),dir:1,ev:null,et:0,prox:r(2,7),pausa:0,salto:0};
+    L.push(p);
+    d.addEventListener('pointerdown',()=>{p.ev='brinco';p.et=0;p.vx*=-1;p.vy*=-1;
+      const h=document.createElement('span');h.className='corazon';h.textContent=['💖','⭐','🌸','💕'][Math.floor(r(0,4))];
+      h.style.left=(p.x+tam()/2)+'px';h.style.top=p.y+'px';ban.appendChild(h);setTimeout(()=>h.remove(),1000)});
+  }
+  let s=tam(),h=s*260/220;
+  function medir(){s=tam();h=s*260/220;L.forEach(p=>{p.d.style.width=s+'px';p.d.style.height=h+'px';p.sh.style.width=s*.62+'px';p.sh.style.height=s*.14+'px'})}
+  medir();
+  L.forEach(p=>{p.x=r(0,ban.clientWidth-s);p.y=r(0,ban.clientHeight-h)});
+  addEventListener('resize',medir);
+  let t0=performance.now();
+  function paso(t){
+    const dt=Math.min(.05,(t-t0)/1000); t0=t;
+    const W=ban.clientWidth-s,H=ban.clientHeight-h;
+    L.forEach(p=>{
+      let hop=0,sq=0,rot=0,sx=1,esc=1;
+      if(!quieto){
+        p.prox-=dt;
+        if(!p.ev&&p.prox<=0){p.ev=['giro','saludo','brinco'][Math.floor(r(0,3))];p.et=0;p.prox=r(4,10)}
+        if(p.pausa>0){p.pausa-=dt}
+        else{p.x+=p.vx*dt;p.y+=p.vy*dt;p.f+=dt*6.5;
+          if(Math.random()<dt*.15){p.pausa=r(.6,1.5)}}
+        if(p.x<0){p.x=0;p.vx=Math.abs(p.vx)}if(p.x>W){p.x=W;p.vx=-Math.abs(p.vx)}
+        if(p.y<0){p.y=0;p.vy=Math.abs(p.vy)}if(p.y>H){p.y=H;p.vy=-Math.abs(p.vy)}
+        const q=p.pausa>0?0:Math.abs(Math.sin(p.f));
+        hop=q*12; sq=q<.5?.1*(1-q*2):-.06*(q*2-1);
+        if(p.pausa>0){sq=Math.sin(t/380+p.f)*.025}
+        p.dir+=((p.vx<0?-1:1)-p.dir)*Math.min(1,dt*10); sx=p.dir;
+        if(p.ev){
+          p.et+=dt; const e=p.et/(p.ev==='saludo'?1.1:.9);
+          if(e>=1){p.ev=null}
+          else if(p.ev==='giro'){sx*=Math.cos(e*6.283)}
+          else if(p.ev==='saludo'){rot=Math.sin(e*25)*14*(1-e)}
+          else if(p.ev==='brinco'){hop+=Math.sin(e*3.1416)*38;rot=e*360}
+        }
+      }
+      const sob=1-Math.min(.5,hop/70);
+      p.d.style.transform='translate3d('+p.x+'px,'+(p.y-hop)+'px,0) rotate('+rot+'deg) scale('+(sx*(1+sq))+','+(1-sq)+')';
+      p.sh.style.transform='translate3d('+(p.x+s*.19)+'px,'+(p.y+h-s*.08)+'px,0) scale('+sob+')';
+    });
+    if(!quieto)requestAnimationFrame(paso);
+  }
+  requestAnimationFrame(paso);
+})();
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+// ====== 1) PEGA AQUÍ TU CONFIGURACIÓN DE FIREBASE ======
+const FIREBASE_CONFIG = {
+  apiKey: "TU_API_KEY",
+  authDomain: "TU_PROYECTO.firebaseapp.com",
+  projectId: "TU_PROYECTO",
+  appId: "TU_APP_ID"
+};
+const ADMIN_EMAIL = "oficialminidrey@gmail.com";
+// =======================================================
+
+firebase.initializeApp(FIREBASE_CONFIG);
+const auth = firebase.auth(), db = firebase.firestore();
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let user = null, isAdmin = false, registro = false;
+let productos = [], anuncios = [], posts = [];
+
+function aviso(t){const a=$('#aviso');a.textContent=t;a.style.display='block';clearTimeout(aviso.t);aviso.t=setTimeout(()=>a.style.display='none',3200)}
+function ver(v){document.querySelectorAll('.vista').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));document.querySelectorAll('#nav .chip[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
+document.querySelectorAll('#nav .chip[data-v]').forEach(b=>b.onclick=()=>ver(b.dataset.v));
+
+// Reducir foto y guardarla como texto (no necesita Storage)
+function reducir(file,max=520){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.72))};i.onerror=no;i.src=r.result};r.onerror=no;r.readAsDataURL(file)})}
+async function foto(id){const f=$(id).files[0];return f?await reducir(f):''}
+
+// ===== Sesión =====
+const abrir = () => $('#modal').classList.add('on');
+const cerrar = () => $('#modal').classList.remove('on');
+$('#btnSesion').onclick = () => user ? auth.signOut().then(()=>aviso('Sesión cerrada 👋')) : abrir();
+$('#btnCerrar').onclick = cerrar;
+$('#btnModo').onclick = () => {registro=!registro;$('#campoNombre').hidden=!registro;$('#btnEntrar').textContent=registro?'Crear cuenta':'Entrar';$('#btnModo').textContent=registro?'Ya tengo cuenta':'Crear cuenta nueva';$('#mTitulo').textContent=registro?'Únete a Minidrey 🌸':'Entra a Minidrey 🎀'};
+$('#btnEntrar').onclick = async () => {
+  const c=$('#aCorreo').value.trim(), p=$('#aClave').value;
+  try{
+    if(registro){
+      const n=$('#aNombre').value.trim()||c.split('@')[0];
+      const r=await auth.createUserWithEmailAndPassword(c,p);
+      await r.user.updateProfile({displayName:n});
+      r.user.sendEmailVerification().catch(()=>{});
+      aviso('¡Cuenta creada! Revisa tu correo para verificarlo 💌');
+    }else{await auth.signInWithEmailAndPassword(c,p);aviso('¡Bienvenid@! 💖')}
+    cerrar();
+  }catch(e){aviso(errorAuth(e.code))}
+};
+$('#btnGoogle').onclick = async () => {try{await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());cerrar()}catch(e){aviso(errorAuth(e.code))}};
+function errorAuth(c){return ({'auth/invalid-credential':'Correo o contraseña incorrectos','auth/email-already-in-use':'Ese correo ya tiene cuenta','auth/weak-password':'La contraseña necesita 6 caracteres o más','auth/invalid-email':'El correo no es válido','auth/popup-closed-by-user':'Cerraste la ventana de Google'})[c]||'No se pudo entrar. Revisa los datos e inténtalo otra vez'}
+
+auth.onAuthStateChanged(u => {
+  user = u;
+  isAdmin = !!u && (u.email||'').toLowerCase() === ADMIN_EMAIL;
+  $('#btnSesion').textContent = u ? 'Salir (' + (u.displayName||u.email.split('@')[0]).slice(0,10) + ')' : 'Iniciar sesión';
+  $('#tabPanel').hidden = !isAdmin;
+  if(!isAdmin && $('#v-panel').classList.contains('on')) ver('inicio');
+  $('#nuevoPost').style.display = u ? '' : 'none';
+  pintarTodo();
+});
+
+// ===== Datos en tiempo real =====
+db.collection('productos').orderBy('creado','desc').onSnapshot(s=>{productos=s.docs.map(d=>({id:d.id,...d.data()}));pintarProductos()},()=>aviso('No se pudo cargar el catálogo'));
+db.collection('anuncios').orderBy('creado','desc').onSnapshot(s=>{anuncios=s.docs.map(d=>({id:d.id,...d.data()}));pintarAnuncios()},()=>{});
+db.collection('foro').orderBy('creado','desc').limit(50).onSnapshot(s=>{posts=s.docs.map(d=>({id:d.id,...d.data()}));pintarPosts()},()=>{});
+function pintarTodo(){pintarProductos();pintarAnuncios();pintarPosts()}
+
+// ===== Catálogo =====
+function tarjeta(p){return `<article class="prod"><div class="foto">${p.foto?`<img src="${esc(p.foto)}" alt="${esc(p.nombre)}">`:'🎀'}</div><div class="info"><span class="cat">${esc(p.categoria)}</span><h3>${esc(p.nombre)}</h3><p class="desc">${esc(p.descripcion)}</p><span class="precio">$${Number(p.precio||0).toFixed(2)}</span>${isAdmin?`<br><button class="btn mini rojo" data-del-prod="${p.id}">Eliminar</button>`:''}</div></article>`}
+function pintarProductos(){
+  const q=($('#buscar').value||'').toLowerCase();
+  const lista=productos.filter(p=>(p.nombre+' '+p.categoria).toLowerCase().includes(q));
+  $('#productos').innerHTML=lista.map(tarjeta).join('')||'<div class="vacio" style="grid-column:1/-1">Aún no hay productos. ¡Pronto llegarán cositas lindas! 🧸</div>';
+  $('#novedades').innerHTML=productos.slice(0,4).map(tarjeta).join('')||'<div class="vacio" style="grid-column:1/-1">Muy pronto verás productos aquí 🌟</div>';
+}
+$('#buscar').oninput=pintarProductos;
+document.addEventListener('click',async e=>{
+  const dp=e.target.dataset.delProd, da=e.target.dataset.delAnu, dpo=e.target.dataset.delPost, lk=e.target.dataset.like, cm=e.target.dataset.coment;
+  try{
+    if(dp&&confirm('¿Eliminar este producto?'))await db.collection('productos').doc(dp).delete();
+    if(da&&confirm('¿Eliminar este anuncio?'))await db.collection('anuncios').doc(da).delete();
+    if(dpo&&confirm('¿Eliminar esta publicación?'))await db.collection('foro').doc(dpo).delete();
+    if(lk){if(!user)return abrir();const ya=posts.find(p=>p.id===lk)?.likes?.includes(user.uid);await db.collection('foro').doc(lk).update({likes:firebase.firestore.FieldValue[ya?'arrayRemove':'arrayUnion'](user.uid)})}
+    if(cm){if(!user)return abrir();const i=document.getElementById('c-'+cm),t=i.value.trim();if(!t)return;await db.collection('foro').doc(cm).update({comentarios:firebase.firestore.FieldValue.arrayUnion({uid:user.uid,nombre:user.displayName||user.email.split('@')[0],texto:t.slice(0,300),t:Date.now()})});i.value=''}
+  }catch(err){aviso('No se pudo completar la acción')}
+});
+
+// ===== Publicidad =====
+function pintarAnuncios(){
+  $('#anuncios').innerHTML=anuncios.map(a=>`<div class="anuncio" style="background:${esc(a.color||'#ffd1e8')}"><h3>📣 ${esc(a.titulo)}</h3><div>${esc(a.texto)}</div>${a.foto?`<img src="${esc(a.foto)}" alt="">`:''}</div>`).join('');
+  $('#listaAnuncios').innerHTML=anuncios.map(a=>`<div class="coment">${esc(a.titulo)} <button class="btn mini rojo" data-del-anu="${a.id}">Eliminar</button></div>`).join('');
+}
+
+// ===== Panel admin =====
+$('#btnProd').onclick=async()=>{
+  const n=$('#pNombre').value.trim(); if(!n)return aviso('Escribe el nombre del producto');
+  $('#btnProd').disabled=true;
+  try{
+    await db.collection('productos').add({nombre:n,precio:parseFloat($('#pPrecio').value)||0,categoria:$('#pCat').value.trim()||'General',descripcion:$('#pDesc').value.trim(),foto:await foto('#pFoto'),creado:firebase.firestore.FieldValue.serverTimestamp()});
+    ['#pNombre','#pPrecio','#pCat','#pDesc','#pFoto'].forEach(i=>$(i).value='');aviso('Producto guardado 🎁');
+  }catch(e){aviso('No se pudo guardar. ¿Verificaste tu correo?')}
+  $('#btnProd').disabled=false;
+};
+$('#btnAnuncio').onclick=async()=>{
+  const t=$('#aTitulo').value.trim(); if(!t)return aviso('Escribe un título');
+  try{
+    await db.collection('anuncios').add({titulo:t,texto:$('#aTexto').value.trim(),color:$('#aColor').value,foto:await foto('#aFoto'),creado:firebase.firestore.FieldValue.serverTimestamp()});
+    ['#aTitulo','#aTexto','#aFoto'].forEach(i=>$(i).value='');aviso('Anuncio publicado 📣');
+  }catch(e){aviso('No se pudo publicar el anuncio')}
+};
+
+// ===== Comunidad (foro) =====
+function hora(t){return t&&t.toDate?t.toDate().toLocaleString('es',{dateStyle:'medium',timeStyle:'short'}):'ahora'}
+function pintarPosts(){
+  $('#posts').innerHTML=posts.map(p=>{
+    const mio=user&&p.uid===user.uid, yaLike=user&&(p.likes||[]).includes(user.uid), esAdm=(p.email||'')===ADMIN_EMAIL;
+    return `<article class="card post"><div class="quien"><span class="avatar">${esc((p.nombre||'?')[0].toUpperCase())}</span><div>${esc(p.nombre)}${esAdm?'<span class="admin-tag">Minidrey</span>':''}<div class="hora">${hora(p.creado)}</div></div></div>
+    <p>${esc(p.texto)}</p>${p.foto?`<img class="f" src="${esc(p.foto)}" alt="Foto de ${esc(p.nombre)}">`:''}
+    <div><button class="btn mini ${yaLike?'':'sec'}" data-like="${p.id}">${yaLike?'💖':'🤍'} ${(p.likes||[]).length}</button>${mio||isAdmin?`<button class="btn mini rojo" data-del-post="${p.id}">Eliminar</button>`:''}</div>
+    ${(p.comentarios||[]).map(c=>`<div class="coment"><b>${esc(c.nombre)}:</b> ${esc(c.texto)}</div>`).join('')}
+    <div style="display:flex;gap:8px;margin-top:8px"><input id="c-${p.id}" maxlength="300" placeholder="Escribe un comentario" aria-label="Comentario"><button class="btn mini sec" style="margin:0;white-space:nowrap" data-coment="${p.id}">Enviar</button></div></article>`}).join('')
+    ||'<div class="vacio">Sé la primera persona en publicar 🌈</div>';
+}
+$('#btnPost').onclick=async()=>{
+  if(!user)return abrir();
+  const t=$('#postTexto').value.trim(); if(!t&&!$('#postFoto').files[0])return aviso('Escribe algo o sube una foto');
+  $('#btnPost').disabled=true;
+  try{
+    await db.collection('foro').add({uid:user.uid,email:(user.email||'').toLowerCase(),nombre:user.displayName||user.email.split('@')[0],texto:t,foto:await foto('#postFoto'),likes:[],comentarios:[],creado:firebase.firestore.FieldValue.serverTimestamp()});
+    $('#postTexto').value='';$('#postFoto').value='';aviso('¡Publicado! 💌');
+  }catch(e){aviso('No se pudo publicar')}
+  $('#btnPost').disabled=false;
+};
+</script>
+</body>
+</html>
