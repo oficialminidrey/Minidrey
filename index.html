@@ -254,7 +254,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 let user = null, isAdmin = false, registro = false;
 let productos = [], anuncios = [], posts = [];
 
-function aviso(t){const a=$('#aviso');a.textContent=t;a.style.display='block';clearTimeout(aviso.t);aviso.t=setTimeout(()=>a.style.display='none',3200)}
+function aviso(t){const a=$('#aviso');a.textContent=t;a.style.display='block';clearTimeout(aviso.t);aviso.t=setTimeout(()=>a.style.display='none',6000)}
 function ver(v){document.querySelectorAll('.vista').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));document.querySelectorAll('#nav .chip[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
 document.querySelectorAll('#nav .chip[data-v]').forEach(b=>b.onclick=()=>ver(b.dataset.v));
 
@@ -281,8 +281,30 @@ $('#btnEntrar').onclick = async () => {
     cerrar();
   }catch(e){aviso(errorAuth(e.code))}
 };
-$('#btnGoogle').onclick = async () => {try{await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());cerrar()}catch(e){aviso(errorAuth(e.code))}};
-function errorAuth(c){return ({'auth/invalid-credential':'Correo o contraseña incorrectos','auth/email-already-in-use':'Ese correo ya tiene cuenta','auth/weak-password':'La contraseña necesita 6 caracteres o más','auth/invalid-email':'El correo no es válido','auth/popup-closed-by-user':'Cerraste la ventana de Google'})[c]||'No se pudo entrar. Revisa los datos e inténtalo otra vez'}
+$('#btnGoogle').onclick = async () => {
+  const pr = new firebase.auth.GoogleAuthProvider();
+  try{ await auth.signInWithPopup(pr); cerrar(); }
+  catch(e){
+    if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment','auth/cancelled-popup-request'].includes(e.code) && location.protocol.startsWith('http')){
+      try{ await auth.signInWithRedirect(pr); return; }catch(e2){ e=e2; }
+    }
+    aviso(errorAuth(e.code));
+  }
+};
+auth.getRedirectResult().then(r=>{if(r&&r.user)cerrar()}).catch(e=>aviso(errorAuth(e.code)));
+function errorAuth(c){return ({
+ 'auth/invalid-credential':'Correo o contraseña incorrectos',
+ 'auth/email-already-in-use':'Ese correo ya tiene cuenta',
+ 'auth/weak-password':'La contraseña necesita 6 caracteres o más',
+ 'auth/invalid-email':'El correo no es válido',
+ 'auth/popup-closed-by-user':'Cerraste la ventana de Google',
+ 'auth/operation-not-allowed':'Ese método no está activado en Firebase (Authentication > Método de acceso)',
+ 'auth/unauthorized-domain':'Este dominio no está autorizado en Firebase (Authentication > Configuración > Dominios autorizados)',
+ 'auth/popup-blocked':'Tu navegador bloqueó la ventana de Google. Permite ventanas emergentes e inténtalo otra vez',
+ 'auth/operation-not-supported-in-this-environment':'Abre la página con su enlace https en Chrome o Safari, no desde un archivo ni desde otra app',
+ 'auth/network-request-failed':'Sin conexión. Revisa tu internet',
+ 'auth/invalid-api-key':'La clave de Firebase de index.html no es válida'
+})[c]||('No se pudo entrar ('+(c||'error')+')')}
 
 auth.onAuthStateChanged(u => {
   user = u;
