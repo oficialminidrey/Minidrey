@@ -116,6 +116,10 @@ textarea{min-height:80px;resize:vertical}
 .t-num{font-family:'Fredoka',sans-serif;font-size:2rem;font-weight:700;text-align:center;color:var(--fuerte);background:var(--suave);border-radius:16px;padding:8px;margin:8px 0}
 .t-lin{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dotted var(--rosa)}
 .t-nota{font-size:.85rem;text-align:center;color:var(--lila)}
+.ped-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ped-cod{font-family:'Fredoka',sans-serif;font-size:1.4rem;color:var(--fuerte)}
+.ped-est{font-family:'Fredoka',sans-serif;font-weight:600;font-size:.85rem;padding:2px 12px;border-radius:999px}
+.e-pendiente{background:var(--sol)}.e-entregado{background:var(--menta)}.e-cancelado{background:#ffc9d4}
 #aviso{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--tinta);color:#fff;padding:10px 20px;border-radius:999px;z-index:30;display:none;max-width:90%;text-align:center}
 .vacio{text-align:center;padding:24px;color:var(--lila);font-weight:700}
 </style>
@@ -133,6 +137,7 @@ textarea{min-height:80px;resize:vertical}
   <button class="chip on" data-v="inicio">🏠 Inicio</button>
   <button class="chip" data-v="catalogo">🛍️ Catálogo</button>
   <button class="chip" data-v="foro">💬 Comunidad</button>
+  <button class="chip" data-v="pedidos" id="tabPedidos" hidden>🧾 Pedidos</button>
   <button class="chip" data-v="panel" id="tabPanel" hidden>⚙️ Panel</button>
   <button class="chip car" id="btnCarrito" aria-label="Abrir carrito">🛒 <span id="nCarrito">0</span></button>
   <button class="chip yo" id="btnSesion">Iniciar sesión</button>
@@ -165,6 +170,20 @@ textarea{min-height:80px;resize:vertical}
     <button class="btn" id="btnPost">Publicar</button>
   </div>
   <div id="posts"></div>
+</section>
+
+<!-- PEDIDOS (solo administradora) -->
+<section class="vista" id="v-pedidos">
+  <div class="card">
+    <h2>Pedidos 🧾</h2>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="chip on" data-fped="pendiente">⏳ Pendientes <span id="cPend">0</span></button>
+      <button class="chip" data-fped="entregado">✅ Realizados <span id="cEnt">0</span></button>
+      <button class="chip" data-fped="cancelado">❌ Cancelados <span id="cCan">0</span></button>
+      <button class="chip" data-fped="todos">Todos <span id="cTod">0</span></button>
+    </div>
+  </div>
+  <div id="listaPedidos"></div>
 </section>
 
 <!-- PANEL ADMIN -->
@@ -310,6 +329,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let user = null, isAdmin = false, registro = false;
 let productos = [], anuncios = [], posts = [];
+let pedidos = [], filtroPed = 'pendiente', offPedidos = null;
 
 function aviso(t){const a=$('#aviso');a.textContent=t;a.style.display='block';clearTimeout(aviso.t);aviso.t=setTimeout(()=>a.style.display='none',6000)}
 function ver(v){document.querySelectorAll('.vista').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));document.querySelectorAll('#nav .chip[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
@@ -368,6 +388,9 @@ auth.onAuthStateChanged(u => {
   isAdmin = !!u && (u.email||'').toLowerCase() === ADMIN_EMAIL;
   $('#btnSesion').textContent = u ? 'Salir (' + (u.displayName||u.email.split('@')[0]).slice(0,10) + ')' : 'Iniciar sesión';
   $('#tabPanel').hidden = !isAdmin;
+  $('#tabPedidos').hidden = !isAdmin;
+  if(!isAdmin && $('#v-pedidos').classList.contains('on')) ver('inicio');
+  escucharPedidos();
   if(!isAdmin && $('#v-panel').classList.contains('on')) ver('inicio');
   $('#nuevoPost').style.display = u ? '' : 'none';
   pintarTodo();
@@ -378,6 +401,59 @@ db.collection('productos').orderBy('creado','desc').onSnapshot(s=>{productos=s.d
 db.collection('anuncios').orderBy('creado','desc').onSnapshot(s=>{anuncios=s.docs.map(d=>({id:d.id,...d.data()}));pintarAnuncios()},()=>{});
 db.collection('foro').orderBy('creado','desc').limit(50).onSnapshot(s=>{posts=s.docs.map(d=>({id:d.id,...d.data()}));pintarPosts()},()=>{});
 function pintarTodo(){pintarProductos();pintarAnuncios();pintarPosts()}
+
+// ===== Pedidos (solo administradora) =====
+function escucharPedidos(){
+  if(isAdmin && !offPedidos){
+    let primera = true;
+    offPedidos = db.collection('pedidos').orderBy('numero','desc').limit(200).onSnapshot(s=>{
+      if(!primera) s.docChanges().forEach(c=>{ if(c.type==='added') aviso('🛎️ Nuevo pedido ' + (c.doc.data().codigo||'')); });
+      primera = false;
+      pedidos = s.docs.map(d=>({id:d.id,...d.data()}));
+      pintarPedidos();
+    },()=>aviso('No se pudieron cargar los pedidos'));
+  }else if(!isAdmin && offPedidos){ offPedidos(); offPedidos = null; pedidos = []; pintarPedidos(); }
+}
+function pintarPedidos(){
+  const est = p => p.estado || 'pendiente';
+  const c = e => pedidos.filter(p=>est(p)===e).length;
+  $('#cPend').textContent = c('pendiente'); $('#cEnt').textContent = c('entregado'); $('#cCan').textContent = c('cancelado'); $('#cTod').textContent = pedidos.length;
+  $('#tabPedidos').textContent = '🧾 Pedidos' + (c('pendiente') ? ' (' + c('pendiente') + ')' : '');
+  document.querySelectorAll('[data-fped]').forEach(b=>b.classList.toggle('on', b.dataset.fped===filtroPed));
+  const lista = pedidos.filter(p=>filtroPed==='todos' || est(p)===filtroPed);
+  const nombres = {pendiente:'Pendiente', entregado:'Realizado', cancelado:'Cancelado'};
+  $('#listaPedidos').innerHTML = lista.map(p=>{
+    const e = est(p);
+    return `<article class="card"><div class="ped-top"><span class="ped-cod">${esc(p.codigo)}</span><span class="ped-est e-${e}">${nombres[e]||esc(e)}</span></div>
+    <div class="hora">${hora(p.creado)}</div>
+    <p style="margin:6px 0"><b>${esc(p.nombre)}</b><br>${esc(p.email)}</p>
+    ${(p.items||[]).map(i=>`<div class="t-lin"><span>${i.cant} x ${esc(i.nombre)}</span><b>${dinero(i.cant*i.precio)}</b></div>`).join('')}
+    <div class="total"><span>Total</span><span>${dinero(p.total)}</span></div>
+    <div>${e==='pendiente'?`<button class="btn mini" data-ped="hecho:${p.id}">✅ Marcar realizado</button><button class="btn mini rojo" data-ped="cancel:${p.id}">❌ Cancelar</button>`:''}${e==='entregado'?`<button class="btn mini sec" data-ped="pend:${p.id}">↩️ Volver a pendiente</button>`:''}</div></article>`;
+  }).join('') || '<div class="vacio">No hay pedidos aquí 🧸</div>';
+}
+async function cancelarPedido(id){
+  const ref = db.collection('pedidos').doc(id);
+  await db.runTransaction(async tx=>{
+    const ps = await tx.get(ref);
+    if(!ps.exists || ps.data().estado==='cancelado') return;
+    const its = (ps.data().items||[]).filter(i=>i.ctrl);
+    const prs = await Promise.all(its.map(i=>tx.get(db.collection('productos').doc(i.id))));
+    prs.forEach((sn,k)=>{ if(sn.exists && Number.isFinite(sn.data().stock)) tx.update(sn.ref,{stock:sn.data().stock+its[k].cant}); });
+    tx.update(ref,{estado:'cancelado'});
+  });
+  aviso('Pedido cancelado y stock devuelto ✅');
+}
+document.addEventListener('click',async e=>{
+  const f = e.target.closest('[data-fped]'); if(f){ filtroPed = f.dataset.fped; return pintarPedidos(); }
+  const b = e.target.closest('[data-ped]'); if(!b || !isAdmin) return;
+  const [acc,id] = b.dataset.ped.split(':'), p = pedidos.find(x=>x.id===id); if(!p) return;
+  try{
+    if(acc==='hecho') await db.collection('pedidos').doc(id).update({estado:'entregado'});
+    if(acc==='pend') await db.collection('pedidos').doc(id).update({estado:'pendiente'});
+    if(acc==='cancel' && confirm('¿Cancelar el pedido '+p.codigo+'? Se devolverá el stock.')) await cancelarPedido(id);
+  }catch(err){ aviso('No se pudo actualizar el pedido'); console.error(err); }
+});
 
 // ===== Catálogo =====
 function stockDe(p){return p&&Number.isFinite(p.stock)?p.stock:null}
@@ -521,7 +597,7 @@ $('#btnPedir').onclick = async ()=>{
       tx.set(db.collection('pedidos').doc(String(n)),{
         numero:n, codigo:codigoPedido(n), uid:user.uid, email:(user.email||'').toLowerCase(),
         nombre:user.displayName||user.email, total,
-        items:lineas.map(l=>({id:l.id,nombre:l.nombre,precio:l.precio,cant:l.cant})),
+        items:lineas.map(l=>({id:l.id,nombre:l.nombre,precio:l.precio,cant:l.cant,ctrl:l.stock!==null})),
         estado:'pendiente', creado:firebase.firestore.FieldValue.serverTimestamp()
       });
       return {n, total, lineas};
