@@ -10,7 +10,18 @@ REGLAS DE FIRESTORE (pégalas en Firebase > Firestore > Reglas):
 rules_version='2';
 service cloud.firestore{match /databases/{d}/documents{
  function admin(){return request.auth!=null&&request.auth.token.email=='oficialminidrey@gmail.com'&&request.auth.token.email_verified==true;}
- match /productos/{id}{allow read:if true;allow write:if admin();}
+ match /productos/{id}{
+  allow read:if true;
+  allow create,delete:if admin();
+  allow update:if admin()||(request.auth!=null&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock'])&&request.resource.data.stock is int&&request.resource.data.stock>=0&&request.resource.data.stock<resource.data.stock);}
+ match /config/contador{
+  allow read:if request.auth!=null;
+  allow create:if request.auth!=null&&request.resource.data.n==1;
+  allow update:if request.auth!=null&&request.resource.data.n==resource.data.n+1;}
+ match /pedidos/{id}{
+  allow create:if request.auth!=null&&request.resource.data.uid==request.auth.uid;
+  allow read:if request.auth!=null&&(resource.data.uid==request.auth.uid||admin());
+  allow update,delete:if admin();}
  match /anuncios/{id}{allow read:if true;allow write:if admin();}
  match /foro/{id}{
   allow read:if true;
@@ -98,6 +109,13 @@ textarea{min-height:80px;resize:vertical}
 .modal{position:fixed;inset:0;background:rgba(74,36,89,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
 .modal.on{display:flex}
 .modal .card{width:min(100%,380px);margin:0;max-height:92vh;overflow:auto}
+.stock{display:inline-block;margin-left:6px;font-size:.8rem;font-weight:700;color:var(--lila)}
+.stock.agotado{color:#d94b6a}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.ticket{border:3px dashed var(--rosa)}
+.t-num{font-family:'Fredoka',sans-serif;font-size:2rem;font-weight:700;text-align:center;color:var(--fuerte);background:var(--suave);border-radius:16px;padding:8px;margin:8px 0}
+.t-lin{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dotted var(--rosa)}
+.t-nota{font-size:.85rem;text-align:center;color:var(--lila)}
 #aviso{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--tinta);color:#fff;padding:10px 20px;border-radius:999px;z-index:30;display:none;max-width:90%;text-align:center}
 .vacio{text-align:center;padding:24px;color:var(--lila);font-weight:700}
 </style>
@@ -158,6 +176,7 @@ textarea{min-height:80px;resize:vertical}
       <div><label for="pPrecio">Precio</label><input id="pPrecio" type="number" min="0" step="0.01" inputmode="decimal"></div>
       <div><label for="pCat">Categoría</label><input id="pCat" maxlength="30" placeholder="Peluches, ropa…"></div>
     </div>
+    <label for="pStock">Stock (unidades disponibles)</label><input id="pStock" type="number" min="0" step="1" inputmode="numeric">
     <label for="pDesc">Descripción</label><textarea id="pDesc" maxlength="300"></textarea>
     <label for="pFoto">Foto</label><input type="file" id="pFoto" accept="image/*">
     <button class="btn" id="btnProd">Guardar producto</button>
@@ -195,6 +214,17 @@ textarea{min-height:80px;resize:vertical}
     <div class="total"><span>Total</span><span id="totalCarrito">$0</span></div>
     <button class="btn" id="btnPedir">Pedir por WhatsApp 💬</button>
     <p style="margin:14px 0 0"><button class="btn mini sec" id="btnVaciar">Vaciar</button><button class="btn mini rojo" id="btnCerrarCarrito">Seguir comprando</button></p>
+  </div>
+</div>
+<div class="modal" id="modalTicket">
+  <div class="card ticket">
+    <h2>Ticket de pedido 🧾</h2>
+    <div class="t-num" id="ticketNum"></div>
+    <div id="ticketItems"></div>
+    <div class="total"><span>Total</span><span id="ticketTotal"></span></div>
+    <p class="t-nota">Tu pedido quedó reservado. Envíalo por WhatsApp para confirmarlo 💬</p>
+    <a class="btn" id="ticketWA" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Enviar por WhatsApp 💬</a>
+    <p style="margin:14px 0 0"><button class="btn mini rojo" id="btnCerrarTicket">Cerrar</button></p>
   </div>
 </div>
 <div id="aviso" role="status"></div>
@@ -350,7 +380,8 @@ db.collection('foro').orderBy('creado','desc').limit(50).onSnapshot(s=>{posts=s.
 function pintarTodo(){pintarProductos();pintarAnuncios();pintarPosts()}
 
 // ===== Catálogo =====
-function tarjeta(p){return `<article class="prod"><div class="foto">${p.foto?`<img src="${esc(p.foto)}" alt="${esc(p.nombre)}">`:'🎀'}</div><div class="info"><span class="cat">${esc(p.categoria)}</span><h3>${esc(p.nombre)}</h3><p class="desc">${esc(p.descripcion)}</p><span class="precio">${dinero(p.precio)}</span><br><button class="btn mini" data-cart="add:${p.id}">Agregar 🛒</button>${isAdmin?`<button class="btn mini rojo" data-del-prod="${p.id}">Eliminar</button>`:''}</div></article>`}
+function stockDe(p){return p&&Number.isFinite(p.stock)?p.stock:null}
+function tarjeta(p){const s=stockDe(p);return `<article class="prod"><div class="foto">${p.foto?`<img src="${esc(p.foto)}" alt="${esc(p.nombre)}">`:'🎀'}</div><div class="info"><span class="cat">${esc(p.categoria)}</span><h3>${esc(p.nombre)}</h3><p class="desc">${esc(p.descripcion)}</p><span class="precio">${dinero(p.precio)}</span>${s!==null?`<span class="stock ${s<=0?'agotado':''}">${s<=0?'Agotado':'Quedan '+s}</span>`:''}<br><button class="btn mini" data-cart="add:${p.id}" ${s!==null&&s<=0?'disabled':''}>Agregar 🛒</button>${isAdmin?`<button class="btn mini sec" data-stock-prod="${p.id}">Stock</button><button class="btn mini rojo" data-del-prod="${p.id}">Eliminar</button>`:''}</div></article>`}
 function pintarProductos(){
   const q=($('#buscar').value||'').toLowerCase();
   const lista=productos.filter(p=>(p.nombre+' '+p.categoria).toLowerCase().includes(q));
@@ -359,8 +390,9 @@ function pintarProductos(){
 }
 $('#buscar').oninput=pintarProductos;
 document.addEventListener('click',async e=>{
-  const dp=e.target.dataset.delProd, da=e.target.dataset.delAnu, dpo=e.target.dataset.delPost, lk=e.target.dataset.like, cm=e.target.dataset.coment;
+  const sp=e.target.dataset.stockProd, dp=e.target.dataset.delProd, da=e.target.dataset.delAnu, dpo=e.target.dataset.delPost, lk=e.target.dataset.like, cm=e.target.dataset.coment;
   try{
+    if(sp){const p=productos.find(x=>x.id===sp); if(p){const v=prompt('Stock de '+p.nombre+' (unidades):',Number.isFinite(p.stock)?p.stock:''); if(v!==null&&v.trim()!==''){const n=parseInt(v,10); if(n>=0){await db.collection('productos').doc(sp).update({stock:n});aviso('Stock actualizado ✅')}else aviso('Escribe un número válido')}}}
     if(dp&&confirm('¿Eliminar este producto?'))await db.collection('productos').doc(dp).delete();
     if(da&&confirm('¿Eliminar este anuncio?'))await db.collection('anuncios').doc(da).delete();
     if(dpo&&confirm('¿Eliminar esta publicación?'))await db.collection('foro').doc(dpo).delete();
@@ -378,10 +410,11 @@ function pintarAnuncios(){
 // ===== Panel admin =====
 $('#btnProd').onclick=async()=>{
   const n=$('#pNombre').value.trim(); if(!n)return aviso('Escribe el nombre del producto');
+  const st=parseInt($('#pStock').value,10);
   $('#btnProd').disabled=true;
   try{
-    await db.collection('productos').add({nombre:n,precio:parseFloat($('#pPrecio').value)||0,categoria:$('#pCat').value.trim()||'General',descripcion:$('#pDesc').value.trim(),foto:await foto('#pFoto'),creado:firebase.firestore.FieldValue.serverTimestamp()});
-    ['#pNombre','#pPrecio','#pCat','#pDesc','#pFoto'].forEach(i=>$(i).value='');aviso('Producto guardado 🎁');
+    await db.collection('productos').add({nombre:n,precio:parseFloat($('#pPrecio').value)||0,categoria:$('#pCat').value.trim()||'General',descripcion:$('#pDesc').value.trim(),...(st>=0?{stock:st}:{}),foto:await foto('#pFoto'),creado:firebase.firestore.FieldValue.serverTimestamp()});
+    ['#pNombre','#pPrecio','#pCat','#pStock','#pDesc','#pFoto'].forEach(i=>$(i).value='');aviso('Producto guardado 🎁');
   }catch(e){aviso('No se pudo guardar. ¿Verificaste tu correo?')}
   $('#btnProd').disabled=false;
 };
@@ -418,7 +451,7 @@ $('#btnPost').onclick=async()=>{
 </script>
 <script>
 // ====== Carrito de compras ======
-const WHATSAPP = ""; // Pon aquí el número de WhatsApp del negocio con código de país, sin + ni espacios. Ej: "573001234567"
+const WHATSAPP = "573005306804"; // Número de pedidos (código de país, sin + ni espacios)
 let carrito = {};
 try{ carrito = JSON.parse(localStorage.getItem('minidrey_carrito') || '{}'); }catch(e){}
 function dinero(n){ return '$' + Number(n||0).toLocaleString('es-CO'); }
@@ -441,9 +474,11 @@ document.addEventListener('click', e=>{
   if(acc==='add'){
     const p = productos.find(x=>x.id===id); if(!p) return;
     const c = carrito[id] || (carrito[id] = {id, nombre:p.nombre, precio:Number(p.precio)||0, cant:0});
+    const s = stockDe(p);
+    if(s!==null && c.cant>=s){ if(!c.cant) delete carrito[id]; return aviso(s<=0 ? 'Agotado 😢' : 'Solo quedan '+s+' de '+p.nombre); }
     c.cant++; aviso('Agregado al carrito 🛒 ' + p.nombre);
   }else if(carrito[id]){
-    if(acc==='mas') carrito[id].cant++;
+    if(acc==='mas'){ const s = stockDe(productos.find(x=>x.id===id)); if(s!==null && carrito[id].cant>=s) return aviso('Solo quedan '+s); carrito[id].cant++; }
     if(acc==='menos' && --carrito[id].cant<=0) delete carrito[id];
     if(acc==='del') delete carrito[id];
   }
@@ -452,14 +487,64 @@ document.addEventListener('click', e=>{
 $('#btnCarrito').onclick = ()=>$('#modalCarrito').classList.add('on');
 $('#btnCerrarCarrito').onclick = ()=>$('#modalCarrito').classList.remove('on');
 $('#btnVaciar').onclick = ()=>{ if(Object.keys(carrito).length && confirm('¿Vaciar el carrito?')){ carrito={}; guardarCarrito(); } };
-$('#btnPedir').onclick = ()=>{
+function codigoPedido(n){ return 'MD-' + String(n).padStart(4,'0'); }
+function ajustarCarrito(){
+  Object.keys(carrito).forEach(id=>{
+    const s = stockDe(productos.find(x=>x.id===id));
+    if(s===null) return;
+    if(s<=0) delete carrito[id]; else if(carrito[id].cant>s) carrito[id].cant = s;
+  });
+  guardarCarrito();
+}
+$('#btnPedir').onclick = async ()=>{
   const it = Object.values(carrito); if(!it.length) return;
-  const total = it.reduce((a,i)=>a+i.cant*i.precio,0);
-  let msg = '¡Hola Minidrey! 🎀 Quiero hacer este pedido:\n\n' + it.map(i=>'• '+i.cant+' x '+i.nombre+' — '+dinero(i.cant*i.precio)).join('\n') + '\n\nTotal: ' + dinero(total);
-  if(user) msg += '\nA nombre de: ' + (user.displayName || user.email);
-  if(WHATSAPP){ window.open('https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent(msg),'_blank'); }
-  else{ try{ navigator.clipboard.writeText(msg); }catch(e){} aviso('Falta poner el número de WhatsApp en index.html (WHATSAPP). Copié tu pedido para que lo envíes.'); }
+  if(!user){ aviso('Entra a tu cuenta para hacer el pedido 🎀'); return abrir(); }
+  const btn = $('#btnPedir'); btn.disabled = true;
+  try{
+    const refC = db.collection('config').doc('contador');
+    const r = await db.runTransaction(async tx=>{
+      const cs = await tx.get(refC);
+      const refs = it.map(i=>db.collection('productos').doc(i.id));
+      const snaps = await Promise.all(refs.map(x=>tx.get(x)));
+      const lineas = [];
+      snaps.forEach((sn,k)=>{
+        const i = it[k];
+        if(!sn.exists) throw new Error('STOCK:' + i.nombre + ' ya no está disponible');
+        const d = sn.data(), s = Number.isFinite(d.stock) ? d.stock : null;
+        if(s!==null && s<i.cant) throw new Error('STOCK:' + (s<=0 ? d.nombre+' se agotó 😢' : 'Solo quedan '+s+' de '+d.nombre));
+        lineas.push({id:i.id, nombre:d.nombre, precio:Number(d.precio)||0, cant:i.cant, ref:refs[k], stock:s});
+      });
+      const n = (cs.exists ? cs.data().n : 0) + 1;
+      const total = lineas.reduce((a,l)=>a+l.cant*l.precio,0);
+      lineas.forEach(l=>{ if(l.stock!==null) tx.update(l.ref,{stock:l.stock-l.cant}); });
+      tx.set(refC,{n});
+      tx.set(db.collection('pedidos').doc(String(n)),{
+        numero:n, codigo:codigoPedido(n), uid:user.uid, email:(user.email||'').toLowerCase(),
+        nombre:user.displayName||user.email, total,
+        items:lineas.map(l=>({id:l.id,nombre:l.nombre,precio:l.precio,cant:l.cant})),
+        estado:'pendiente', creado:firebase.firestore.FieldValue.serverTimestamp()
+      });
+      return {n, total, lineas};
+    });
+    const cod = codigoPedido(r.n);
+    let msg = '¡Hola Minidrey! 🎀 Quiero confirmar mi pedido *' + cod + '*:\n\n' + r.lineas.map(l=>'• '+l.cant+' x '+l.nombre+' — '+dinero(l.cant*l.precio)).join('\n') + '\n\nTotal: ' + dinero(r.total) + '\nA nombre de: ' + (user.displayName || user.email);
+    const url = 'https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent(msg);
+    $('#ticketNum').textContent = cod;
+    $('#ticketItems').innerHTML = r.lineas.map(l=>`<div class="t-lin"><span>${l.cant} x ${esc(l.nombre)}</span><b>${dinero(l.cant*l.precio)}</b></div>`).join('');
+    $('#ticketTotal').textContent = dinero(r.total);
+    $('#ticketWA').href = url;
+    carrito = {}; guardarCarrito();
+    $('#modalCarrito').classList.remove('on');
+    $('#modalTicket').classList.add('on');
+    window.open(url,'_blank'); // si el navegador lo bloquea, usa el botón del ticket
+  }catch(e){
+    if(String(e.message).startsWith('STOCK:')){ aviso(e.message.slice(6)); ajustarCarrito(); }
+    else aviso('No se pudo crear el pedido. Intenta de nuevo');
+    console.error(e);
+  }
+  btn.disabled = !Object.keys(carrito).length;
 };
+$('#btnCerrarTicket').onclick = ()=>$('#modalTicket').classList.remove('on');
 // Mantener el carrito al día cuando cambia el catálogo
 const _pp = pintarProductos; pintarProductos = function(){ _pp(); pintarCarrito(); };
 pintarCarrito();
