@@ -116,6 +116,10 @@ textarea{min-height:80px;resize:vertical}
 .t-num{font-family:'Fredoka',sans-serif;font-size:2rem;font-weight:700;text-align:center;color:var(--fuerte);background:var(--suave);border-radius:16px;padding:8px;margin:8px 0}
 .t-lin{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dotted var(--rosa)}
 .t-nota{font-size:.85rem;text-align:center;color:var(--lila)}
+#btnMusica{position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:48px;height:48px;padding:0;border-radius:50%;border:3px solid var(--fuerte);background:var(--crema);font-size:1.4rem;cursor:pointer;z-index:15;box-shadow:0 3px 0 var(--fuerte)}
+#btnMusica.pulsa{animation:latir 1.2s infinite}
+@keyframes latir{50%{transform:scale(1.12)}}
+@media (prefers-reduced-motion:reduce){#btnMusica.pulsa{animation:none}}
 .ped-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .ped-cod{font-family:'Fredoka',sans-serif;font-size:1.4rem;color:var(--fuerte)}
 .ped-est{font-family:'Fredoka',sans-serif;font-weight:600;font-size:.85rem;padding:2px 12px;border-radius:999px}
@@ -247,6 +251,86 @@ textarea{min-height:80px;resize:vertical}
   </div>
 </div>
 <div id="aviso" role="status"></div>
+<button id="btnMusica" aria-label="Poner la música" title="Música">🔇</button>
+<script>
+// ====== Música de fondo ======
+(function(){
+  const URL_MUSICA = ""; // Opcional: "musica.mp3" o enlace directo a un mp3. Vacío = melodía suave incluida.
+  const KEY = 'minidrey_musica', btn = document.getElementById('btnMusica');
+  let off = false; try{ off = localStorage.getItem(KEY)==='off'; }catch(e){}
+  let sonando = false, ctx = null, master = null, audio = null, timer = null, paso = 0, prox = 0;
+  const C5=523.25,D5=587.33,E5=659.25,G5=783.99,A5=880,C6=1046.5;
+  const MEL=[E5,G5,A5,G5,E5,G5,C6,0, A5,G5,E5,D5,C5,0,0,0, D5,E5,G5,E5,D5,C5,D5,0, E5,G5,A5,G5,E5,D5,C5,0];
+  const BAJO=[130.81,110,87.31,98];
+  function pintar(){
+    btn.textContent = sonando ? '🔊' : '🔇';
+    btn.setAttribute('aria-label', sonando ? 'Quitar la música' : 'Poner la música');
+    btn.title = sonando ? 'Quitar la música' : 'Poner la música';
+    btn.classList.toggle('pulsa', !sonando && !off);
+  }
+  function nota(f,t,dur,vol,tipo){
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = tipo; o.frequency.value = f;
+    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+.01); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t+dur+.05);
+  }
+  function agenda(){
+    while(prox < ctx.currentTime + .6){
+      const i = paso % 32;
+      if(MEL[i]) nota(MEL[i],prox,.9,.13,'triangle');
+      if(i%8===0) nota(BAJO[i/8],prox,2.3,.1,'sine');
+      prox += .3; paso++;
+    }
+  }
+  async function iniciar(){
+    if(sonando) return true;
+    try{
+      if(URL_MUSICA){
+        if(!audio){ audio = new Audio(URL_MUSICA); audio.loop = true; audio.volume = .35; }
+        await audio.play();
+      }else{
+        if(!ctx){ const AC = window.AudioContext||window.webkitAudioContext; ctx = new AC(); master = ctx.createGain(); master.gain.value = .8; master.connect(ctx.destination); }
+        await Promise.race([ctx.resume(), new Promise(r=>setTimeout(r,300))]);
+        if(ctx.state!=='running') return false;
+        prox = ctx.currentTime + .05;
+        if(!timer) timer = setInterval(agenda,150);
+      }
+      sonando = true; pintar(); return true;
+    }catch(e){ return false; }
+  }
+  function parar(){
+    if(audio) audio.pause();
+    if(ctx) ctx.suspend();
+    clearInterval(timer); timer = null;
+    sonando = false; pintar();
+  }
+  function guardar(v){ try{ localStorage.setItem(KEY,v); }catch(e){} }
+  btn.onclick = async ()=>{
+    if(sonando){ off = true; guardar('off'); parar(); }
+    else{
+      off = false; guardar('on');
+      if(!(await iniciar())) aviso('Tu navegador no dejó iniciar la música. Toca el botón otra vez 🎵');
+      pintar();
+    }
+  };
+  // Si el navegador bloquea el inicio automático, arranca con el primer toque en la página
+  const eventos = ['pointerdown','keydown','touchstart'];
+  function primerToque(e){
+    if(e.target && e.target.closest && e.target.closest('#btnMusica')) return;
+    if(off || sonando){ quitar(); return; }
+    iniciar().then(ok=>{ if(ok) quitar(); });
+  }
+  function quitar(){ eventos.forEach(ev=>removeEventListener(ev,primerToque)); }
+  eventos.forEach(ev=>addEventListener(ev,primerToque,{passive:true}));
+  document.addEventListener('visibilitychange',()=>{
+    if(!sonando) return;
+    if(document.hidden){ if(ctx) ctx.suspend(); if(audio) audio.pause(); }
+    else{ if(ctx) ctx.resume(); if(audio) audio.play().catch(()=>{}); }
+  });
+  pintar();
+  if(!off) iniciar().then(pintar);
+})();
+</script>
 
 <script>
 // ====== Personajes que caminan, brincan y hacen gracias en el banner ======
