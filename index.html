@@ -556,7 +556,12 @@ let pedidos = [], filtroPed = 'pendiente', offPedidos = null;
 let catSel = '';
 
 function aviso(t){const a=$('#aviso');a.textContent=t;a.style.display='block';clearTimeout(aviso.t);aviso.t=setTimeout(()=>a.style.display='none',6000)}
-function ver(v){document.querySelectorAll('.vista').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));document.querySelectorAll('#nav .chip[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
+let vistaActual=(document.querySelector('.vista.on')||{id:'v-inicio'}).id.slice(2), hayEntradaCapa=false, ignorarPop=false;
+function ver(v,sinH){
+  if(!sinH&&v!==vistaActual){ if(hayEntradaCapa){history.replaceState({v},'');hayEntradaCapa=false}else history.pushState({v},''); }
+  vistaActual=v;
+  document.querySelectorAll('.vista').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));document.querySelectorAll('#nav .chip[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+}
 document.querySelectorAll('#nav .chip[data-v]').forEach(b=>b.onclick=()=>ver(b.dataset.v));
 
 // Reducir foto y guardarla como texto (no necesita Storage)
@@ -669,10 +674,9 @@ function abrirDetalle(id){
   $('#dAgregar').disabled=s!==null&&s<=0; $('#dAgregar').textContent=s!==null&&s<=0?'Agotado':'Agregar al carrito 🛒';
   dCarroN(); dMarca(0);
   det.classList.add('on'); document.body.style.overflow='hidden';
-  history.pushState({det:1},'');
 }
 function cerrarDetalle(){det.classList.remove('on');document.body.style.overflow=''}
-function atrasDetalle(){if(history.state&&history.state.det)history.back();else cerrarDetalle()}
+function atrasDetalle(){cerrarDetalle()}
 (function(){let x0=null;
   dGal.addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});
   dGal.addEventListener('touchend',e=>{if(x0===null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>40&&dFotos.length>1)dMarca(dIdx+(dx<0?1:-1))});
@@ -681,7 +685,7 @@ $('#dMini').onclick=e=>{const b=e.target.closest('[data-di]');if(b)dMarca(+b.dat
 $('#dPrev').onclick=()=>dMarca(dIdx-1);
 $('#dNext').onclick=()=>dMarca(dIdx+1);
 $('#dAtras').onclick=atrasDetalle;
-$('#dCarro').onclick=()=>{cerrarDetalle();if(history.state&&history.state.det)history.back();$('#modalCarrito').classList.add('on')};
+$('#dCarro').onclick=()=>{cerrarDetalle();$('#modalCarrito').classList.add('on')};
 $('#dMenos').onclick=()=>{if(dQ>1)$('#dQ').textContent=--dQ};
 $('#dMas').onclick=()=>{if(dQ<dMax())$('#dQ').textContent=++dQ;else aviso('Solo quedan '+dMax())};
 $('#dAgregar').onclick=()=>{
@@ -695,10 +699,6 @@ document.addEventListener('click',e=>{
   const a=e.target.closest('.prod[data-det]');
   if(!a||e.target.closest('button,a,input'))return;
   abrirDetalle(a.dataset.det);
-});
-window.addEventListener('popstate',()=>{
-  if(visor.classList.contains('on')){cerrarVisor();history.pushState({det:1},'');return}
-  cerrarDetalle();
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&det.classList.contains('on')&&!visor.classList.contains('on'))atrasDetalle()});
 // ===== Admin: agregar fotos a un producto que ya existe =====
@@ -989,7 +989,7 @@ const CLAVE_DATOS = 'minidrey_datos';
 const CAMPOS_DATOS = {nombre:'#fNombre',cedula:'#fCedula',telefono:'#fTel',ciudad:'#fCiudad',depto:'#fDepto',barrio:'#fBarrio',direccion:'#fDir',notas:'#fNotas'};
 $('#btnPedir').onclick = ()=>{
   const it = Object.values(carrito); if(!it.length) return;
-  if(!user){ aviso('Entra a tu cuenta para hacer el pedido 🎀'); return abrir(); }
+  if(!user){ aviso('Entra a tu cuenta para hacer el pedido 🎀'); $('#modalCarrito').classList.remove('on'); return abrir(); }
   let g = {}; try{ g = JSON.parse(localStorage.getItem(CLAVE_DATOS)||'{}'); }catch(e){}
   if(!g.nombre) g.nombre = user.displayName || '';
   Object.keys(CAMPOS_DATOS).forEach(k=>{ const el=$(CAMPOS_DATOS[k]); if(!el.value) el.value = g[k]||''; });
@@ -1018,7 +1018,7 @@ function enviarCorreoPedido(cod, r, c){
 }
 $('#btnConfirmarPedido').onclick = async ()=>{
   const it = Object.values(carrito); if(!it.length) return;
-  if(!user){ aviso('Entra a tu cuenta para hacer el pedido 🎀'); return abrir(); }
+  if(!user){ aviso('Entra a tu cuenta para hacer el pedido 🎀'); $('#modalDatos').classList.remove('on'); return abrir(); }
   const cliente = leerDatos(); if(!cliente) return;
   const btn = $('#btnConfirmarPedido'); btn.disabled = true;
   try{
@@ -1072,6 +1072,38 @@ $('#btnCerrarTicket').onclick = ()=>$('#modalTicket').classList.remove('on');
 // Mantener el carrito al día cuando cambia el catálogo
 const _pp = pintarProductos; pintarProductos = function(){ _pp(); pintarCarrito(); };
 pintarCarrito();
+// ===== Botón "atrás" del celular: retrocede dentro de la página (no sale) =====
+const CAPAS=[ // de la más superior a la más baja
+  {id:'visor',      a:()=>visor.classList.contains('on'),                 c:()=>cerrarVisor()},
+  {id:'modalTicket',a:()=>$('#modalTicket').classList.contains('on'),    c:()=>$('#modalTicket').classList.remove('on')},
+  {id:'modalDatos', a:()=>$('#modalDatos').classList.contains('on'),     c:()=>$('#modalDatos').classList.remove('on')},
+  {id:'modalCarrito',a:()=>$('#modalCarrito').classList.contains('on'),  c:()=>$('#modalCarrito').classList.remove('on')},
+  {id:'modal',      a:()=>$('#modal').classList.contains('on'),          c:()=>cerrar()},
+  {id:'detalle',    a:()=>det.classList.contains('on'),                  c:()=>cerrarDetalle()},
+  {id:'nav',        a:()=>$('#nav').classList.contains('abierto'),       c:()=>menu(false)}
+];
+history.replaceState({v:vistaActual},'');
+let syncPend=false;
+function sincronizarCapas(){
+  syncPend=false;
+  const hay=CAPAS.some(c=>c.a());
+  if(hay&&!hayEntradaCapa){ history.pushState({capa:1,v:vistaActual},''); hayEntradaCapa=true; }
+  else if(!hay&&hayEntradaCapa){ hayEntradaCapa=false; ignorarPop=true; history.back(); }
+}
+const obsCapas=new MutationObserver(()=>{ if(!syncPend){ syncPend=true; setTimeout(sincronizarCapas,0); } });
+CAPAS.forEach(c=>obsCapas.observe(document.getElementById(c.id),{attributes:true,attributeFilter:['class']}));
+window.addEventListener('popstate',e=>{
+  if(ignorarPop){ ignorarPop=false; return; }
+  const capa=CAPAS.find(c=>c.a());
+  if(capa){
+    hayEntradaCapa=false; // el navegador ya consumió esa entrada
+    capa.c();
+    if(CAPAS.some(c=>c.a())){ history.pushState({capa:1,v:vistaActual},''); hayEntradaCapa=true; }
+    return;
+  }
+  const v=e.state&&e.state.v;
+  if(v&&v!==vistaActual){ ver(v,true); window.scrollTo({top:0}); }
+});
 // Tocar a Dreydis vuelve a mostrar su saludo
 document.querySelector('.dreydis').onclick = ()=>{ const h=document.querySelector('.hola'); h.style.animation='none'; void h.offsetWidth; h.style.animation=''; };
 </script>
