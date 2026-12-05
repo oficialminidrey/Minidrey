@@ -182,6 +182,12 @@ textarea{min-height:80px;resize:vertical}
 .dq button{border:0;border-radius:50%;width:36px;height:36px;background:var(--rosa);color:#fff;font-size:1.2rem;cursor:pointer}
 .dq b{min-width:24px;text-align:center}
 #dAgregar{flex:1;margin:0}
+/* Banner en celular: el texto queda por encima y se corre para no quedar bajo Dreydis */
+.nube{z-index:4}
+@media (max-width:600px){
+  .dreydis{height:calc(var(--bh)*.6);left:2px}
+  .nube{margin-left:calc(var(--bh)*.46);padding:6px 12px}
+}
 /* Modal y aviso */
 .modal{position:fixed;inset:0;background:rgba(74,36,89,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
 .modal.on{display:flex}
@@ -348,8 +354,27 @@ textarea{min-height:80px;resize:vertical}
     <div id="itemsCarrito"></div>
     <div class="t-lin" id="filaEnvio"><span>Envío 🚚</span><b id="envioCarrito"></b></div>
     <div class="total"><span>Total</span><span id="totalCarrito">$0</span></div>
-    <button class="btn" id="btnPedir">Pedir por WhatsApp 💬</button>
+    <button class="btn" id="btnPedir">Continuar con mi pedido 📝</button>
     <p style="margin:14px 0 0"><button class="btn mini sec" id="btnVaciar">Vaciar</button><button class="btn mini rojo" id="btnCerrarCarrito">Seguir comprando</button></p>
+  </div>
+</div>
+<div class="modal" id="modalDatos">
+  <div class="card">
+    <h2>Datos para el envío 📦</h2>
+    <p class="t-nota" style="text-align:left">Completa todos los datos para poder enviarte el pedido. Los campos con * son obligatorios.</p>
+    <div id="resumenDatos"></div>
+    <label for="fNombre">Nombre completo *</label><input id="fNombre" maxlength="80" autocomplete="name">
+    <label for="fCedula">Cédula (opcional)</label><input id="fCedula" maxlength="20" inputmode="numeric">
+    <label for="fTel">Celular / WhatsApp *</label><input id="fTel" type="tel" inputmode="tel" maxlength="20" autocomplete="tel">
+    <div class="fila">
+      <div><label for="fCiudad">Ciudad *</label><input id="fCiudad" maxlength="40" autocomplete="address-level2"></div>
+      <div><label for="fDepto">Departamento *</label><input id="fDepto" maxlength="40" autocomplete="address-level1"></div>
+    </div>
+    <label for="fBarrio">Barrio *</label><input id="fBarrio" maxlength="60">
+    <label for="fDir">Dirección *</label><input id="fDir" maxlength="120" autocomplete="street-address" placeholder="Calle / carrera, número, apto…">
+    <label for="fNotas">Indicaciones o notas (opcional)</label><textarea id="fNotas" maxlength="300" placeholder="Referencia del lugar, horario de entrega…"></textarea>
+    <button class="btn" id="btnConfirmarPedido">Confirmar pedido 💬</button>
+    <p style="margin:14px 0 0"><button class="btn mini rojo" id="btnVolverCarrito">Volver al carrito</button></p>
   </div>
 </div>
 <div class="modal" id="modalTicket">
@@ -359,8 +384,8 @@ textarea{min-height:80px;resize:vertical}
     <div id="ticketItems"></div>
     <div class="t-lin"><span>Envío 🚚</span><b id="ticketEnvio"></b></div>
     <div class="total"><span>Total</span><span id="ticketTotal"></span></div>
-    <p class="t-nota">Tu pedido quedó reservado. Envíalo por WhatsApp para confirmarlo 💬</p>
-    <a class="btn" id="ticketWA" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Enviar por WhatsApp 💬</a>
+    <p class="t-nota">Tu pedido quedó reservado. Envía tu número de pedido por WhatsApp para confirmarlo 💬</p>
+    <a class="btn" id="ticketWA" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Enviar número de pedido por WhatsApp 💬</a>
     <p style="margin:14px 0 0"><button class="btn mini rojo" id="btnCerrarTicket">Cerrar</button></p>
   </div>
 </div>
@@ -779,6 +804,7 @@ function pintarPedidos(){
     return `<article class="card"><div class="ped-top"><span class="ped-cod">${esc(p.codigo)}</span><span class="ped-est e-${e}">${nombres[e]||esc(e)}</span></div>
     <div class="hora">${hora(p.creado)}</div>
     <p style="margin:6px 0"><b>${esc(p.nombre)}</b><br>${esc(p.email)}</p>
+    ${p.cliente?`<p style="margin:6px 0;font-size:.9rem">👤 ${esc(p.cliente.nombre)}${p.cliente.cedula?' · CC '+esc(p.cliente.cedula):''}<br>📞 ${esc(p.cliente.telefono)}<br>🏠 ${esc(p.cliente.direccion)}, ${esc(p.cliente.barrio)}, ${esc(p.cliente.ciudad)} (${esc(p.cliente.depto)})${p.cliente.notas?'<br>📝 '+esc(p.cliente.notas):''}</p>`:''}
     ${(p.items||[]).map(i=>`<div class="t-lin"><span>${i.cant} x ${esc(i.nombre)}</span><b>${dinero(i.cant*i.precio)}</b></div>`).join('')}
     ${p.envio?`<div class="t-lin"><span>Envío 🚚</span><b>${dinero(p.envio)}</b></div>`:''}
     <div class="total"><span>Total</span><span>${dinero(p.total)}</span></div>
@@ -958,10 +984,43 @@ function ajustarCarrito(){
   });
   guardarCarrito();
 }
-$('#btnPedir').onclick = async ()=>{
+const EMAIL_ADMIN = "oficialminidrey@gmail.com"; // A este correo llega cada pedido
+const CLAVE_DATOS = 'minidrey_datos';
+const CAMPOS_DATOS = {nombre:'#fNombre',cedula:'#fCedula',telefono:'#fTel',ciudad:'#fCiudad',depto:'#fDepto',barrio:'#fBarrio',direccion:'#fDir',notas:'#fNotas'};
+$('#btnPedir').onclick = ()=>{
   const it = Object.values(carrito); if(!it.length) return;
   if(!user){ aviso('Entra a tu cuenta para hacer el pedido 🎀'); return abrir(); }
-  const btn = $('#btnPedir'); btn.disabled = true;
+  let g = {}; try{ g = JSON.parse(localStorage.getItem(CLAVE_DATOS)||'{}'); }catch(e){}
+  if(!g.nombre) g.nombre = user.displayName || '';
+  Object.keys(CAMPOS_DATOS).forEach(k=>{ const el=$(CAMPOS_DATOS[k]); if(!el.value) el.value = g[k]||''; });
+  const sub = it.reduce((a,i)=>a+i.cant*i.precio,0);
+  $('#resumenDatos').innerHTML = it.map(i=>`<div class="t-lin"><span>${i.cant} x ${esc(i.nombre)}</span><b>${dinero(i.cant*i.precio)}</b></div>`).join('')+`<div class="t-lin"><span>Envío 🚚</span><b>${dinero(ENVIO)}</b></div><div class="total"><span>Total</span><span>${dinero(sub+ENVIO)}</span></div>`;
+  $('#modalCarrito').classList.remove('on'); $('#modalDatos').classList.add('on');
+};
+$('#btnVolverCarrito').onclick = ()=>{ $('#modalDatos').classList.remove('on'); $('#modalCarrito').classList.add('on'); };
+function leerDatos(){
+  const c = {}; Object.keys(CAMPOS_DATOS).forEach(k=>c[k]=$(CAMPOS_DATOS[k]).value.trim());
+  const faltan = [['nombre','tu nombre completo'],['telefono','tu celular'],['ciudad','la ciudad'],['depto','el departamento'],['barrio','el barrio'],['direccion','la dirección']].find(([k])=>!c[k]);
+  if(faltan){ aviso('Falta '+faltan[1]+' 📝'); $(CAMPOS_DATOS[faltan[0]]).focus(); return null; }
+  if(c.nombre.length<3){ aviso('Escribe tu nombre completo'); $('#fNombre').focus(); return null; }
+  if(c.telefono.replace(/\D/g,'').length<7){ aviso('Escribe un celular válido'); $('#fTel').focus(); return null; }
+  return c;
+}
+function enviarCorreoPedido(cod, r, c){
+  const detalle = r.lineas.map(l=>l.cant+' x '+l.nombre+' — '+dinero(l.cant*l.precio)).join('\n');
+  return fetch('https://formsubmit.co/ajax/'+EMAIL_ADMIN,{
+    method:'POST', headers:{'Content-Type':'application/json','Accept':'application/json'},
+    body:JSON.stringify({_subject:'🎀 Nuevo pedido '+cod+' — Minidrey', _template:'table', _captcha:'false',
+      Pedido:cod, Cliente:c.nombre, Cedula:c.cedula||'—', Celular:c.telefono, Correo:user.email||'—',
+      Ciudad:c.ciudad+' ('+c.depto+')', Barrio:c.barrio, Direccion:c.direccion, Notas:c.notas||'—',
+      Productos:detalle, Subtotal:dinero(r.subtotal), Envio:dinero(ENVIO), Total:dinero(r.total)})
+  }).catch(e=>console.error('No se pudo enviar el correo',e));
+}
+$('#btnConfirmarPedido').onclick = async ()=>{
+  const it = Object.values(carrito); if(!it.length) return;
+  if(!user){ aviso('Entra a tu cuenta para hacer el pedido 🎀'); return abrir(); }
+  const cliente = leerDatos(); if(!cliente) return;
+  const btn = $('#btnConfirmarPedido'); btn.disabled = true;
   try{
     const refC = db.collection('config').doc('contador');
     const r = await db.runTransaction(async tx=>{
@@ -982,30 +1041,32 @@ $('#btnPedir').onclick = async ()=>{
       tx.set(refC,{n});
       tx.set(db.collection('pedidos').doc(String(n)),{
         numero:n, codigo:codigoPedido(n), uid:user.uid, email:(user.email||'').toLowerCase(),
-        nombre:user.displayName||user.email, subtotal, envio:ENVIO, total,
+        nombre:user.displayName||user.email, cliente, subtotal, envio:ENVIO, total,
         items:lineas.map(l=>({id:l.id,nombre:l.nombre,precio:l.precio,cant:l.cant,ctrl:l.stock!==null})),
         estado:'pendiente', creado:firebase.firestore.FieldValue.serverTimestamp()
       });
       return {n, subtotal, total, lineas};
     });
     const cod = codigoPedido(r.n);
-    let msg = '¡Hola Minidrey! 🎀 Quiero confirmar mi pedido *' + cod + '*:\n\n' + r.lineas.map(l=>'• '+l.cant+' x '+l.nombre+' — '+dinero(l.cant*l.precio)).join('\n') + '\n\nSubtotal: ' + dinero(r.subtotal) + '\nEnvío: ' + dinero(ENVIO) + '\nTotal: ' + dinero(r.total) + '\nA nombre de: ' + (user.displayName || user.email);
+    let msg = '¡Hola Minidrey! 🎀 Hice mi pedido *' + cod + '*. Quedo atenta a la confirmación 💕';
     const url = 'https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent(msg);
     $('#ticketNum').textContent = cod;
     $('#ticketItems').innerHTML = r.lineas.map(l=>`<div class="t-lin"><span>${l.cant} x ${esc(l.nombre)}</span><b>${dinero(l.cant*l.precio)}</b></div>`).join('');
     $('#ticketEnvio').textContent = dinero(ENVIO);
     $('#ticketTotal').textContent = dinero(r.total);
     $('#ticketWA').href = url;
+    try{ localStorage.setItem(CLAVE_DATOS, JSON.stringify(cliente)); }catch(e){}
+    enviarCorreoPedido(cod, r, cliente);
     carrito = {}; guardarCarrito();
-    $('#modalCarrito').classList.remove('on');
+    $('#modalCarrito').classList.remove('on'); $('#modalDatos').classList.remove('on');
     $('#modalTicket').classList.add('on');
     window.open(url,'_blank'); // si el navegador lo bloquea, usa el botón del ticket
   }catch(e){
-    if(String(e.message).startsWith('STOCK:')){ aviso(e.message.slice(6)); ajustarCarrito(); }
+    if(String(e.message).startsWith('STOCK:')){ aviso(e.message.slice(6)); ajustarCarrito(); $('#modalDatos').classList.remove('on'); $('#modalCarrito').classList.add('on'); }
     else aviso('No se pudo crear el pedido. Intenta de nuevo');
     console.error(e);
   }
-  btn.disabled = !Object.keys(carrito).length;
+  btn.disabled = false;
 };
 $('#btnCerrarTicket').onclick = ()=>$('#modalTicket').classList.remove('on');
 // Mantener el carrito al día cuando cambia el catálogo
