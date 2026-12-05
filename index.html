@@ -127,6 +127,24 @@ textarea{min-height:80px;resize:vertical}
 .post img.f{width:100%;border-radius:20px;max-height:380px;object-fit:cover}
 .coment{background:var(--suave);border-radius:16px;padding:6px 12px;margin-top:6px;font-size:.9rem}
 .admin-tag{background:var(--lila);color:#fff;border-radius:999px;padding:0 8px;font-size:.7rem;margin-left:4px}
+/* Visor de fotos con zoom */
+.prod .foto[data-zoom]{position:relative;cursor:zoom-in}
+.nfotos{position:absolute;right:8px;bottom:8px;background:rgba(74,36,89,.75);color:#fff;border-radius:999px;padding:2px 10px;font-size:.78rem;font-family:'Fredoka',sans-serif;pointer-events:none}
+#visor{position:fixed;inset:0;z-index:40;background:rgba(30,12,40,.94);display:none;flex-direction:column}
+#visor.on{display:flex}
+#vTop{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 8px;color:#fff;font-family:'Fredoka',sans-serif}
+#vTit{font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vCerrar{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:var(--fuerte);color:#fff;font-size:1.3rem;cursor:pointer}
+#vStage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;display:flex;align-items:center;justify-content:center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+#vStage.z{cursor:grab}
+#vImg{max-width:100%;max-height:100%;object-fit:contain;transform-origin:center;will-change:transform;pointer-events:none;-webkit-user-drag:none}
+.vflecha{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.85);color:var(--fuerte);font-size:1.4rem;cursor:pointer}
+#vPrev{left:10px}#vNext{right:10px}
+#vMini{display:flex;gap:8px;justify-content:center;padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));overflow-x:auto}
+#vMini button{flex:none;width:54px;height:54px;padding:0;border-radius:12px;border:3px solid transparent;overflow:hidden;background:#fff;cursor:pointer;opacity:.6}
+#vMini button.on{border-color:var(--rosa);opacity:1}
+#vMini img{width:100%;height:100%;object-fit:cover;display:block}
+#vAyuda{text-align:center;color:#e9c7dd;font-size:.78rem;padding-bottom:2px}
 /* Modal y aviso */
 .modal{position:fixed;inset:0;background:rgba(74,36,89,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
 .modal.on{display:flex}
@@ -241,7 +259,7 @@ textarea{min-height:80px;resize:vertical}
     </div>
     <label for="pStock">Stock (unidades disponibles)</label><input id="pStock" type="number" min="0" step="1" inputmode="numeric">
     <label for="pDesc">Descripción</label><textarea id="pDesc" maxlength="300"></textarea>
-    <label for="pFoto">Foto</label><input type="file" id="pFoto" accept="image/*">
+    <label for="pFoto">Fotos (hasta 5)</label><input type="file" id="pFoto" accept="image/*" multiple>
     <button class="btn" id="btnProd">Guardar producto</button>
   </div>
   <div class="card">
@@ -270,6 +288,13 @@ textarea{min-height:80px;resize:vertical}
     <p style="margin:14px 0 0"><button class="btn mini sec" id="btnModo">Crear cuenta nueva</button><button class="btn mini rojo" id="btnCerrar">Cerrar</button></p>
   </div>
 </div>
+<div id="visor" role="dialog" aria-modal="true" aria-label="Fotos del producto">
+  <div id="vTop"><span id="vTit"></span><button id="vCerrar" aria-label="Cerrar">✕</button></div>
+  <div id="vStage"><button class="vflecha" id="vPrev" aria-label="Anterior">‹</button><img id="vImg" alt=""><button class="vflecha" id="vNext" aria-label="Siguiente">›</button></div>
+  <div id="vAyuda">Toca para ampliar · pellizca para más zoom · desliza para cambiar de foto</div>
+  <div id="vMini"></div>
+</div>
+<input type="file" id="fotoExtra" accept="image/*" multiple hidden>
 <div class="modal" id="modalCarrito">
   <div class="card">
     <h2>Tu carrito 🛒</h2>
@@ -465,6 +490,102 @@ document.querySelectorAll('#nav .chip[data-v]').forEach(b=>b.onclick=()=>ver(b.d
 // Reducir foto y guardarla como texto (no necesita Storage)
 function reducir(file,max=520){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.72))};i.onerror=no;i.src=r.result};r.onerror=no;r.readAsDataURL(file)})}
 async function foto(id){const f=$(id).files[0];return f?await reducir(f):''}
+// ===== Varias fotos por producto =====
+const MAX_FOTOS=5, MAX_BYTES=900000; // Firestore permite ~1 MB por documento
+const fotosDe=p=>Array.isArray(p&&p.fotos)&&p.fotos.length?p.fotos:(p&&p.foto?[p.foto]:[]);
+async function reducirTodas(files,max){return Promise.all(files.map(f=>reducir(f,max)))}
+async function fotosNuevas(files,max=720){
+  let fs=await reducirTodas(files,max);
+  if(fs.join('').length>MAX_BYTES) fs=await reducirTodas(files,480);
+  return fs;
+}
+async function fotosMulti(id){
+  const fs=await fotosNuevas([...$(id).files].slice(0,MAX_FOTOS));
+  return {foto:fs[0]||'',fotos:fs};
+}
+// ===== Visor con zoom =====
+const visor=$('#visor'), vImg=$('#vImg'), vStage=$('#vStage');
+let vLista=[], vI=0, vz=1, vx=0, vy=0;
+function vAplica(){
+  const W=vStage.clientWidth,H=vStage.clientHeight;
+  const mx=Math.max(0,(vImg.clientWidth*vz-W)/2), my=Math.max(0,(vImg.clientHeight*vz-H)/2);
+  vx=Math.min(mx,Math.max(-mx,vx)); vy=Math.min(my,Math.max(-my,vy));
+  vImg.style.transform=`translate(${vx}px,${vy}px) scale(${vz})`;
+  vStage.classList.toggle('z',vz>1);
+}
+function vMostrar(i){
+  const n=vLista.length; vI=(i+n)%n; vz=1; vx=vy=0;
+  vImg.src=vLista[vI]; vAplica();
+  $('#vPrev').hidden=$('#vNext').hidden=n<2;
+  $('#vMini').hidden=n<2;
+  document.querySelectorAll('#vMini button').forEach((b,k)=>b.classList.toggle('on',k===vI));
+}
+function abrirVisor(id,i=0){
+  const p=productos.find(x=>x.id===id); if(!p)return;
+  vLista=fotosDe(p); if(!vLista.length)return;
+  $('#vTit').textContent=p.nombre||'';
+  vImg.alt=p.nombre||'';
+  $('#vMini').innerHTML=vLista.map((f,k)=>`<button data-vi="${k}" aria-label="Foto ${k+1}"><img src="${esc(f)}" alt=""></button>`).join('');
+  visor.classList.add('on'); document.body.style.overflow='hidden';
+  vMostrar(i);
+}
+function cerrarVisor(){visor.classList.remove('on');document.body.style.overflow='';vImg.removeAttribute('src')}
+$('#vCerrar').onclick=cerrarVisor;
+$('#vPrev').onclick=e=>{e.stopPropagation();vMostrar(vI-1)};
+$('#vNext').onclick=e=>{e.stopPropagation();vMostrar(vI+1)};
+$('#vPrev').onpointerdown=$('#vNext').onpointerdown=e=>e.stopPropagation();
+$('#vMini').onclick=e=>{const b=e.target.closest('[data-vi]');if(b)vMostrar(+b.dataset.vi)};
+document.addEventListener('keydown',e=>{
+  if(!visor.classList.contains('on'))return;
+  if(e.key==='Escape')cerrarVisor();
+  else if(e.key==='ArrowLeft')vMostrar(vI-1);
+  else if(e.key==='ArrowRight')vMostrar(vI+1);
+});
+document.addEventListener('click',e=>{const z=e.target.closest('[data-zoom]');if(z)abrirVisor(z.dataset.zoom)});
+(function(){
+  const ptrs=new Map(); let d0=0,z0=1,moved=false,sx=0,sy=0;
+  const dist=()=>{const a=[...ptrs.values()];return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)||1};
+  vStage.addEventListener('pointerdown',e=>{
+    vStage.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(ptrs.size===1){moved=false;sx=e.clientX;sy=e.clientY} else if(ptrs.size===2){d0=dist();z0=vz;moved=true}
+  });
+  vStage.addEventListener('pointermove',e=>{
+    const p=ptrs.get(e.pointerId); if(!p)return;
+    const dx=e.clientX-p.x, dy=e.clientY-p.y; p.x=e.clientX; p.y=e.clientY;
+    if(ptrs.size===2){vz=Math.min(5,Math.max(1,z0*dist()/d0));vAplica()}
+    else if(vz>1){vx+=dx;vy+=dy;if(Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)>8)moved=true;vAplica()}
+    else if(Math.abs(e.clientX-sx)>8||Math.abs(e.clientY-sy)>8)moved=true;
+  });
+  const fin=e=>{
+    if(!ptrs.has(e.pointerId))return;
+    ptrs.delete(e.pointerId); if(ptrs.size)return;
+    const dx=e.clientX-sx, dy=e.clientY-sy;
+    if(e.type==='pointercancel')return;
+    if(vz===1&&Math.abs(dx)>50&&Math.abs(dy)<70&&vLista.length>1){vMostrar(vI+(dx<0?1:-1));return}
+    if(!moved){
+      if(vz>1){vz=1;vx=vy=0}
+      else{const r=vStage.getBoundingClientRect();vz=2.5;vx=(r.left+r.width/2-e.clientX)*(vz-1);vy=(r.top+r.height/2-e.clientY)*(vz-1)}
+      vAplica();
+    }
+  };
+  vStage.addEventListener('pointerup',fin); vStage.addEventListener('pointercancel',fin);
+  vStage.addEventListener('wheel',e=>{e.preventDefault();vz=Math.min(5,Math.max(1,vz*(e.deltaY<0?1.15:1/1.15)));if(vz===1){vx=vy=0}vAplica()},{passive:false});
+  window.addEventListener('resize',()=>{if(visor.classList.contains('on'))vAplica()});
+})();
+// ===== Admin: agregar fotos a un producto que ya existe =====
+let extraId=null;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-add-fotos]');if(!b||!isAdmin)return;extraId=b.dataset.addFotos;$('#fotoExtra').value='';$('#fotoExtra').click()});
+$('#fotoExtra').onchange=async()=>{
+  const p=productos.find(x=>x.id===extraId), files=[...$('#fotoExtra').files]; if(!p||!files.length)return;
+  const actuales=fotosDe(p), cupo=MAX_FOTOS-actuales.length;
+  if(cupo<=0)return aviso('Ese producto ya tiene '+MAX_FOTOS+' fotos');
+  try{
+    const nuevas=await fotosNuevas(files.slice(0,cupo),600), todas=actuales.concat(nuevas);
+    if(todas.join('').length>MAX_BYTES)return aviso('Las fotos pesan demasiado. Sube menos o más pequeñas');
+    await db.collection('productos').doc(p.id).update({foto:todas[0],fotos:todas});
+    aviso('Fotos agregadas 📸');
+  }catch(err){aviso('No se pudieron agregar las fotos')}
+};
 
 // ===== Sesión =====
 const abrir = () => $('#modal').classList.add('on');
@@ -585,7 +706,7 @@ document.addEventListener('click',async e=>{
 
 // ===== Catálogo =====
 function stockDe(p){return p&&Number.isFinite(p.stock)?p.stock:null}
-function tarjeta(p){const s=stockDe(p);return `<article class="prod"><div class="foto">${p.foto?`<img src="${esc(p.foto)}" alt="${esc(p.nombre)}">`:'🎀'}</div><div class="info"><span class="cat">${esc(p.categoria)}</span><h3>${esc(p.nombre)}</h3><p class="desc">${esc(p.descripcion)}</p><span class="precio">${dinero(p.precio)}</span>${s!==null?`<span class="stock ${s<=0?'agotado':''}">${s<=0?'Agotado':'Quedan '+s}</span>`:''}<br><button class="btn mini" data-cart="add:${p.id}" ${s!==null&&s<=0?'disabled':''}>Agregar 🛒</button>${isAdmin?`<button class="btn mini sec" data-stock-prod="${p.id}">Stock</button><button class="btn mini rojo" data-del-prod="${p.id}">Eliminar</button>`:''}</div></article>`}
+function tarjeta(p){const s=stockDe(p);return `<article class="prod"><div class="foto" ${fotosDe(p).length?`data-zoom="${p.id}"`:''}>${p.foto?`<img src="${esc(p.foto)}" alt="${esc(p.nombre)}">`:'🎀'}${fotosDe(p).length>1?`<span class="nfotos">📷 ${fotosDe(p).length}</span>`:''}</div><div class="info"><span class="cat">${esc(p.categoria)}</span><h3>${esc(p.nombre)}</h3><p class="desc">${esc(p.descripcion)}</p><span class="precio">${dinero(p.precio)}</span>${s!==null?`<span class="stock ${s<=0?'agotado':''}">${s<=0?'Agotado':'Quedan '+s}</span>`:''}<br><button class="btn mini" data-cart="add:${p.id}" ${s!==null&&s<=0?'disabled':''}>Agregar 🛒</button>${isAdmin?`<button class="btn mini sec" data-add-fotos="${p.id}">+ Fotos</button><button class="btn mini sec" data-stock-prod="${p.id}">Stock</button><button class="btn mini rojo" data-del-prod="${p.id}">Eliminar</button>`:''}</div></article>`}
 function pintarProductos(){
   const q=($('#buscar').value||'').toLowerCase();
   const cats=categorias();
@@ -647,7 +768,7 @@ $('#btnProd').onclick=async()=>{
   const st=parseInt($('#pStock').value,10);
   $('#btnProd').disabled=true;
   try{
-    await db.collection('productos').add({nombre:n,precio:parseFloat($('#pPrecio').value)||0,categoria:$('#pCat').value.trim()||'General',descripcion:$('#pDesc').value.trim(),...(st>=0?{stock:st}:{}),foto:await foto('#pFoto'),creado:firebase.firestore.FieldValue.serverTimestamp()});
+    await db.collection('productos').add({nombre:n,precio:parseFloat($('#pPrecio').value)||0,categoria:$('#pCat').value.trim()||'General',descripcion:$('#pDesc').value.trim(),...(st>=0?{stock:st}:{}),...(await fotosMulti('#pFoto')),creado:firebase.firestore.FieldValue.serverTimestamp()});
     ['#pNombre','#pPrecio','#pCat','#pStock','#pDesc','#pFoto'].forEach(i=>$(i).value='');aviso('Producto guardado 🎁');
   }catch(e){aviso('No se pudo guardar. ¿Verificaste tu correo?')}
   $('#btnProd').disabled=false;
