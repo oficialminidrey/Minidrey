@@ -274,6 +274,7 @@ textarea{min-height:80px;resize:vertical}
   <div class="card">
     <h2>Tu carrito 🛒</h2>
     <div id="itemsCarrito"></div>
+    <div class="t-lin" id="filaEnvio"><span>Envío 🚚</span><b id="envioCarrito"></b></div>
     <div class="total"><span>Total</span><span id="totalCarrito">$0</span></div>
     <button class="btn" id="btnPedir">Pedir por WhatsApp 💬</button>
     <p style="margin:14px 0 0"><button class="btn mini sec" id="btnVaciar">Vaciar</button><button class="btn mini rojo" id="btnCerrarCarrito">Seguir comprando</button></p>
@@ -284,6 +285,7 @@ textarea{min-height:80px;resize:vertical}
     <h2>Ticket de pedido 🧾</h2>
     <div class="t-num" id="ticketNum"></div>
     <div id="ticketItems"></div>
+    <div class="t-lin"><span>Envío 🚚</span><b id="ticketEnvio"></b></div>
     <div class="total"><span>Total</span><span id="ticketTotal"></span></div>
     <p class="t-nota">Tu pedido quedó reservado. Envíalo por WhatsApp para confirmarlo 💬</p>
     <a class="btn" id="ticketWA" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Enviar por WhatsApp 💬</a>
@@ -353,8 +355,14 @@ textarea{min-height:80px;resize:vertical}
       pintar();
     }
   };
-  // Si el navegador bloquea el inicio automático, arranca con el primer toque en la página
-  const eventos = ['pointerdown','keydown','touchstart'];
+  document.addEventListener('visibilitychange',()=>{
+    if(!sonando) return;
+    if(document.hidden){ if(ctx) ctx.suspend(); if(audio) audio.pause(); }
+    else{ if(ctx) ctx.resume(); if(audio) audio.play().catch(()=>{}); }
+  });
+  pintar();
+  // Intenta sonar al abrir la página. Si el navegador lo bloquea, arranca con el primer toque o clic en cualquier parte.
+  const eventos = ['pointerup','touchend','mousedown','click','keydown'];
   function primerToque(e){
     if(e.target && e.target.closest && e.target.closest('#btnMusica')) return;
     if(off || sonando){ quitar(); return; }
@@ -362,12 +370,6 @@ textarea{min-height:80px;resize:vertical}
   }
   function quitar(){ eventos.forEach(ev=>removeEventListener(ev,primerToque)); }
   eventos.forEach(ev=>addEventListener(ev,primerToque,{passive:true}));
-  document.addEventListener('visibilitychange',()=>{
-    if(!sonando) return;
-    if(document.hidden){ if(ctx) ctx.suspend(); if(audio) audio.pause(); }
-    else{ if(ctx) ctx.resume(); if(audio) audio.play().catch(()=>{}); }
-  });
-  pintar();
   if(!off) iniciar().then(pintar);
 })();
 </script>
@@ -553,6 +555,7 @@ function pintarPedidos(){
     <div class="hora">${hora(p.creado)}</div>
     <p style="margin:6px 0"><b>${esc(p.nombre)}</b><br>${esc(p.email)}</p>
     ${(p.items||[]).map(i=>`<div class="t-lin"><span>${i.cant} x ${esc(i.nombre)}</span><b>${dinero(i.cant*i.precio)}</b></div>`).join('')}
+    ${p.envio?`<div class="t-lin"><span>Envío 🚚</span><b>${dinero(p.envio)}</b></div>`:''}
     <div class="total"><span>Total</span><span>${dinero(p.total)}</span></div>
     <div>${e==='pendiente'?`<button class="btn mini" data-ped="hecho:${p.id}">✅ Marcar realizado</button><button class="btn mini rojo" data-ped="cancel:${p.id}">❌ Cancelar</button>`:''}${e==='entregado'?`<button class="btn mini sec" data-ped="pend:${p.id}">↩️ Volver a pendiente</button>`:''}</div></article>`;
   }).join('') || '<div class="vacio">No hay pedidos aquí 🧸</div>';
@@ -682,13 +685,14 @@ $('#btnPost').onclick=async()=>{
 </script>
 <script>
 // ====== Carrito de compras ======
+const ENVIO = 20000; // Costo de envío que se suma a cada pedido
 const WHATSAPP = "573005306804"; // Número de pedidos (código de país, sin + ni espacios)
 let carrito = {};
 try{ carrito = JSON.parse(localStorage.getItem('minidrey_carrito') || '{}'); }catch(e){}
 function dinero(n){ return '$' + Number(n||0).toLocaleString('es-CO'); }
 function guardarCarrito(){ try{ localStorage.setItem('minidrey_carrito', JSON.stringify(carrito)); }catch(e){} pintarCarrito(); }
 function pintarCarrito(){
-  const it = Object.values(carrito), n = it.reduce((a,i)=>a+i.cant,0), total = it.reduce((a,i)=>a+i.cant*i.precio,0);
+  const it = Object.values(carrito), n = it.reduce((a,i)=>a+i.cant,0), sub = it.reduce((a,i)=>a+i.cant*i.precio,0);
   $('#nCarrito').textContent = n;
   $('#nBurger').textContent = n; $('#nBurger').hidden = !n;
   $('#itemsCarrito').innerHTML = it.map(i=>{
@@ -697,7 +701,8 @@ function pintarCarrito(){
     <div class="it-info"><b>${esc(i.nombre)}</b><div>${dinero(i.precio)}</div>
     <div class="cant"><button data-cart="menos:${i.id}" aria-label="Quitar uno">−</button>${i.cant}<button data-cart="mas:${i.id}" aria-label="Agregar uno">+</button><button data-cart="del:${i.id}" aria-label="Eliminar" style="background:#d94b6a">🗑</button></div></div>
     <b>${dinero(i.cant*i.precio)}</b></div>`}).join('') || '<div class="vacio">Tu carrito está vacío 🧸</div>';
-  $('#totalCarrito').textContent = dinero(total);
+  $('#filaEnvio').style.display = n ? '' : 'none'; $('#envioCarrito').textContent = dinero(ENVIO);
+  $('#totalCarrito').textContent = dinero(sub + (n ? ENVIO : 0));
   $('#btnPedir').disabled = !n;
 }
 document.addEventListener('click', e=>{
@@ -747,22 +752,23 @@ $('#btnPedir').onclick = async ()=>{
         lineas.push({id:i.id, nombre:d.nombre, precio:Number(d.precio)||0, cant:i.cant, ref:refs[k], stock:s});
       });
       const n = (cs.exists ? cs.data().n : 0) + 1;
-      const total = lineas.reduce((a,l)=>a+l.cant*l.precio,0);
+      const subtotal = lineas.reduce((a,l)=>a+l.cant*l.precio,0), total = subtotal + ENVIO;
       lineas.forEach(l=>{ if(l.stock!==null) tx.update(l.ref,{stock:l.stock-l.cant}); });
       tx.set(refC,{n});
       tx.set(db.collection('pedidos').doc(String(n)),{
         numero:n, codigo:codigoPedido(n), uid:user.uid, email:(user.email||'').toLowerCase(),
-        nombre:user.displayName||user.email, total,
+        nombre:user.displayName||user.email, subtotal, envio:ENVIO, total,
         items:lineas.map(l=>({id:l.id,nombre:l.nombre,precio:l.precio,cant:l.cant,ctrl:l.stock!==null})),
         estado:'pendiente', creado:firebase.firestore.FieldValue.serverTimestamp()
       });
-      return {n, total, lineas};
+      return {n, subtotal, total, lineas};
     });
     const cod = codigoPedido(r.n);
-    let msg = '¡Hola Minidrey! 🎀 Quiero confirmar mi pedido *' + cod + '*:\n\n' + r.lineas.map(l=>'• '+l.cant+' x '+l.nombre+' — '+dinero(l.cant*l.precio)).join('\n') + '\n\nTotal: ' + dinero(r.total) + '\nA nombre de: ' + (user.displayName || user.email);
+    let msg = '¡Hola Minidrey! 🎀 Quiero confirmar mi pedido *' + cod + '*:\n\n' + r.lineas.map(l=>'• '+l.cant+' x '+l.nombre+' — '+dinero(l.cant*l.precio)).join('\n') + '\n\nSubtotal: ' + dinero(r.subtotal) + '\nEnvío: ' + dinero(ENVIO) + '\nTotal: ' + dinero(r.total) + '\nA nombre de: ' + (user.displayName || user.email);
     const url = 'https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent(msg);
     $('#ticketNum').textContent = cod;
     $('#ticketItems').innerHTML = r.lineas.map(l=>`<div class="t-lin"><span>${l.cant} x ${esc(l.nombre)}</span><b>${dinero(l.cant*l.precio)}</b></div>`).join('');
+    $('#ticketEnvio').textContent = dinero(ENVIO);
     $('#ticketTotal').textContent = dinero(r.total);
     $('#ticketWA').href = url;
     carrito = {}; guardarCarrito();
