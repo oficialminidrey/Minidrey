@@ -151,9 +151,15 @@ textarea{min-height:80px;resize:vertical}
 #dTop{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px;background:#fff;border-bottom:2px solid var(--suave);font-family:'Fredoka',sans-serif;color:var(--fuerte);font-weight:600}
 #dTop button{border:0;border-radius:999px;background:var(--suave);color:var(--fuerte);font-size:1.2rem;min-width:44px;height:44px;padding:0 12px;cursor:pointer;font-family:'Fredoka',sans-serif}
 #dCuerpo{flex:1;min-height:0;overflow:hidden}
-#dBox{max-width:560px;margin:0 auto;background:#fff;height:100%;display:flex;flex-direction:column}
+#dBox{max-width:1000px;margin:0 auto;background:#fff;height:100%;display:flex;flex-direction:column}
+#dCol1{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column}
+@media (min-width:520px){
+  #dBox{flex-direction:row}
+  #dCol1{flex:1.3}
+  #dInfo{flex:1;max-height:none;overflow-y:auto;padding:18px 18px 18px 8px;align-self:stretch}
+}
 #dGalWrap{position:relative;background:#fff;flex:1;min-height:0}
-#dGal{height:100%;overflow:hidden;touch-action:pan-y}
+#dGal{position:absolute;inset:0;overflow:hidden;touch-action:pan-y}
 #dGal::-webkit-scrollbar{display:none}
 .dsl{width:100%;height:100%;display:grid;place-items:center;background:#fff;font-size:5rem}
 .dsl img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;display:block;background:#fff}
@@ -325,8 +331,8 @@ textarea{min-height:80px;resize:vertical}
 <div id="detalle" role="dialog" aria-modal="true" aria-label="Producto">
   <div id="dTop"><button id="dAtras" aria-label="Volver">‹</button><span>Producto 🎀</span><button id="dCarro" aria-label="Ver carrito">🛒</button></div>
   <div id="dCuerpo"><div id="dBox">
-    <div id="dGalWrap"><div id="dGal"></div><button class="dflecha" id="dPrev" aria-label="Anterior">‹</button><button class="dflecha" id="dNext" aria-label="Siguiente">›</button><span id="dCont"></span></div>
-    <div id="dMini"></div>
+    <div id="dCol1"><div id="dGalWrap"><div id="dGal"></div><button class="dflecha" id="dPrev" aria-label="Anterior">‹</button><button class="dflecha" id="dNext" aria-label="Siguiente">›</button><span id="dCont"></span></div>
+    <div id="dMini"></div></div>
     <div id="dInfo"></div>
   </div></div>
   <div id="dBarra"><div class="dq"><button id="dMenos" aria-label="Menos">−</button><b id="dQ">1</b><button id="dMas" aria-label="Más">+</button></div><button class="btn" id="dAgregar">Agregar al carrito 🛒</button></div>
