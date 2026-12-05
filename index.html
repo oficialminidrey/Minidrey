@@ -27,12 +27,12 @@ body{margin:0;font-family:'Nunito',sans-serif;color:var(--tinta);background-colo
 background-image:linear-gradient(90deg,rgba(255,143,199,.2) 50%,transparent 50%),linear-gradient(rgba(255,143,199,.2) 50%,transparent 50%);background-size:40px 40px;
 padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 h1,h2,h3,button,.chip{font-family:'Fredoka',sans-serif}
-.wrap{max-width:900px;margin:0 auto;padding:12px}
+.wrap{max-width:1100px;margin:0 auto;padding:12px}
 /* Banner */
-.banner{position:relative;overflow:hidden;margin:10px 0 14px;height:clamp(300px,78vw,400px);background:linear-gradient(#ffe3f1,#fff8fc);border:3px dashed var(--rosa);border-radius:44px;box-shadow:0 0 0 6px #fff,0 8px 0 6px var(--rosa);display:grid;place-items:center}
-.nube{position:relative;z-index:3;pointer-events:none;text-align:center;padding:14px 22px 12px;background:var(--crema);border:3px dashed var(--rosa);border-radius:50px;box-shadow:0 0 0 5px rgba(255,255,255,.8)}
-.nube h1{margin:0;font-size:clamp(2.6rem,13vw,4.6rem);font-weight:700;line-height:1;color:var(--rosa);-webkit-text-stroke:3px var(--fuerte);paint-order:stroke fill;text-shadow:3px 4px 0 var(--fuerte)}
-.nube p{margin:6px 0 0;font-weight:700;color:var(--lila);font-size:.85rem}
+.banner{position:relative;overflow:hidden;margin:8px -6px 10px;height:clamp(125px,24vw,210px);background:linear-gradient(#ffe3f1,#fff8fc);border:3px dashed var(--rosa);border-radius:34px;box-shadow:0 0 0 5px #fff,0 6px 0 5px var(--rosa);display:grid;place-items:center}
+.nube{position:relative;z-index:3;pointer-events:none;text-align:center;padding:8px 18px 8px;background:var(--crema);border:3px dashed var(--rosa);border-radius:50px;box-shadow:0 0 0 5px rgba(255,255,255,.8)}
+.nube h1{margin:0;font-size:clamp(1.8rem,6.5vw,3.2rem);font-weight:700;line-height:1;color:var(--rosa);-webkit-text-stroke:3px var(--fuerte);paint-order:stroke fill;text-shadow:3px 4px 0 var(--fuerte)}
+.nube p{margin:4px 0 0;font-weight:700;color:var(--lila);font-size:clamp(.65rem,2.2vw,.85rem)}
 .pj{transform-origin:50% 100%;position:absolute;left:0;top:0;z-index:2;background:no-repeat;background-size:400% 300%;cursor:pointer;touch-action:manipulation;will-change:transform;-webkit-tap-highlight-color:transparent}
 .sombra{position:absolute;left:0;top:0;z-index:1;border-radius:50%;background:rgba(240,64,143,.22);pointer-events:none}
 .corazon{position:absolute;z-index:4;font-size:1.4rem;pointer-events:none;animation:sube 1s ease-out forwards}
@@ -178,7 +178,7 @@ textarea{min-height:80px;resize:vertical}
   const ban=document.getElementById('banner'); if(!ban)return;
   const N=11, COLS=4, quieto=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const L=[], r=(a,b)=>a+Math.random()*(b-a);
-  const tam=()=>Math.max(60,Math.min(92,ban.clientWidth/4.6));
+  const tam=()=>Math.max(38,Math.min(84,ban.clientWidth/9,ban.clientHeight*.5));
   for(let i=0;i<N;i++){
     const sh=document.createElement('div'); sh.className='sombra'; ban.appendChild(sh);
     const d=document.createElement('div'); d.className='pj'; d.setAttribute('role','img'); d.setAttribute('aria-label','Personaje kawaii');
