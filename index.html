@@ -76,6 +76,17 @@ nav.abierto{transform:none;visibility:visible;transition:transform .25s}
 #nBurger{position:absolute;top:-8px;right:-8px;min-width:22px;height:22px;padding:0 5px;border-radius:999px;border:2px solid var(--fuerte);background:var(--sol);color:var(--tinta);font:600 .75rem 'Fredoka',sans-serif;display:grid;place-items:center}
 #nBurger[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){nav,#velo{transition:none}}
+/* ===== Kawaii: moñitos y brillitos en los botones ===== */
+.btn,.chip{position:relative}
+.btn::before,.chip::before,.burger::before,#btnMusica::before{content:'🎀';position:absolute;top:-11px;left:-7px;font-size:1.15rem;line-height:1;transform:rotate(-18deg);pointer-events:none;filter:drop-shadow(0 1px 0 #fff);animation:mecer 3s ease-in-out infinite}
+.btn.mini::before,.chip::before{font-size:.95rem;top:-9px;left:-6px}
+.burger::before{top:-13px;left:50%;margin-left:-10px;font-size:1.2rem}
+.btn:not(.mini)::after{content:'✨';position:absolute;right:-5px;bottom:-7px;font-size:.85rem;line-height:1;pointer-events:none}
+@keyframes mecer{0%,100%{transform:rotate(-18deg)}50%{transform:rotate(-6deg)}}
+@media (hover:hover){.btn:hover:not(:disabled),.chip:hover{transform:translateY(-2px) rotate(-1deg)}}
+.btn:active:not(:disabled),.chip:active{transform:scale(.96)}
+#catFila{display:flex;flex-wrap:wrap;gap:14px 8px;margin-top:12px;padding-top:4px}
+@media (prefers-reduced-motion:reduce){.btn::before,.chip::before,.burger::before,#btnMusica::before{animation:none}.btn,.chip{transition:none}}
 .chip{flex:none;border:2px solid var(--rosa);background:#fff;color:var(--fuerte);border-radius:999px;padding:8px 16px;font-size:1rem;font-weight:600;cursor:pointer}
 .chip.on{background:var(--fuerte);color:#fff;border-color:var(--fuerte)}
 .chip.yo{background:var(--sol);border-color:var(--sol);color:var(--tinta)}
@@ -186,6 +197,8 @@ textarea{min-height:80px;resize:vertical}
 <section class="vista" id="v-catalogo">
   <div class="card">
     <label for="buscar" style="margin-top:0">Buscar productos 🔍</label><input id="buscar" placeholder="Escribe un nombre o categoría">
+    <label style="margin-top:14px">Categorías 🎀</label>
+    <div id="catFila"></div>
     <div id="catActiva"></div>
   </div>
   <div class="grid" id="productos"></div>
@@ -575,7 +588,8 @@ function pintarProductos(){
   const cats=categorias();
   if(catSel && !cats.some(c=>c.k===catSel)) catSel='';
   const lista=productos.filter(p=>(!catSel||claveCat(p.categoria)===catSel)&&(p.nombre+' '+(p.categoria||'')).toLowerCase().includes(q));
-  $('#panelCats').innerHTML=`<button class="chip ${catSel?'':'on'}" data-cat="">Todas (${productos.length})</button>`+cats.map(c=>`<button class="chip ${c.k===catSel?'on':''}" data-cat="${esc(c.k)}">${esc(c.n)} (${c.c})</button>`).join('');
+  const htmlCats=`<button class="chip ${catSel?'':'on'}" data-cat="">Todas (${productos.length})</button>`+cats.map(c=>`<button class="chip ${c.k===catSel?'on':''}" data-cat="${esc(c.k)}">${esc(c.n)} (${c.c})</button>`).join('');
+  $('#panelCats').innerHTML=htmlCats; $('#catFila').innerHTML=htmlCats;
   const act=cats.find(c=>c.k===catSel);
   $('#catActiva').innerHTML=act?`<p style="margin:10px 0 0">Categoría: <span class="chip on">${esc(act.n)}</span> <button class="btn mini sec" data-cat="">Quitar filtro</button></p>`:'';
   $('#productos').innerHTML=lista.map(tarjeta).join('')||'<div class="vacio" style="grid-column:1/-1">Aún no hay productos. ¡Pronto llegarán cositas lindas! 🧸</div>';
