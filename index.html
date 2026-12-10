@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Minidrey 🎀</title>
+<meta name="description" content="Minidrey: tienda kawaii con productos lindos para toda la familia. Mira el catálogo y haz tu pedido por WhatsApp 💗">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Minidrey">
+<meta property="og:title" content="Minidrey 🎀 Tienda kawaii">
+<meta property="og:description" content="Productos lindos para toda la familia. Mira el catálogo y pide por WhatsApp 💗">
+<meta property="og:image" content="icon-512.png">
+<meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#f0408f">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -247,6 +254,13 @@ textarea{min-height:80px;resize:vertical}
 .kpi span{font-size:.8rem;color:var(--lila);font-weight:700}
 .bajo{color:#d94b6a;font-weight:700}
 </style>
+<style>
+.etq{position:absolute;left:8px;top:8px;z-index:2;border-radius:999px;padding:2px 10px;font-size:.78rem;font-family:'Fredoka',sans-serif;font-weight:600;color:#fff;pointer-events:none}
+.etq.nue{background:var(--lila)}.etq.ult{background:#e8432f}
+#orden{width:100%}
+#wafab{position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:6;width:54px;height:54px;border-radius:50%;background:#25d366;color:#fff;display:grid;place-items:center;font-size:1.7rem;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.info-l{margin:6px 0;font-size:.95rem}.info-l a{color:var(--fuerte);font-weight:700}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -269,6 +283,7 @@ textarea{min-height:80px;resize:vertical}
   <button class="chip" data-v="pedidos" id="tabPedidos" hidden>🧾 Pedidos</button>
   <button class="chip" data-v="mispedidos" id="tabMisPedidos" hidden>📦 Mis pedidos</button>
   <button class="chip" data-v="panel" id="tabPanel" hidden>⚙️ Panel</button>
+  <button class="chip" id="btnInstalar" hidden>📲 Instalar app</button>
   <button class="chip car" id="btnCarrito" aria-label="Abrir carrito">🛒 Carrito <span id="nCarrito">0</span></button>
   <div class="menu-sec">Categorías</div>
   <div id="panelCats"></div>
@@ -282,6 +297,7 @@ textarea{min-height:80px;resize:vertical}
     <p>En Minidrey creamos un mundo lleno de ternura, color y magia, donde cada detalle hace feliz. Somos una comunidad llena de alegría, creatividad y mucho cariño.</p>
     <p>Traemos los mejores productos para toda la familia, a tiempo y de manera eficiente y accesible. ¡Bienvenidos a Minidrey! 💗</p>
   </div>
+  <div class="card" id="infoTienda"></div>
   <div class="card"><h2>Novedades del catálogo ✨</h2><div class="grid" id="novedades"></div></div>
 </section>
 
@@ -289,6 +305,8 @@ textarea{min-height:80px;resize:vertical}
 <section class="vista" id="v-catalogo">
   <div class="card">
     <label for="buscar" style="margin-top:0">Buscar productos 🔍</label><input id="buscar" placeholder="Busca por nombre, categoría o descripción">
+    <label for="orden" style="margin-top:14px">Ordenar por ↕️</label>
+    <select id="orden"><option value="nuevo">Novedades</option><option value="menor">Precio: menor a mayor</option><option value="mayor">Precio: mayor a menor</option><option value="az">Nombre A-Z</option></select>
     <label style="margin-top:14px">Categorías 🎀</label>
     <div id="catFila"></div>
     <div id="catActiva"></div>
@@ -321,6 +339,19 @@ textarea{min-height:80px;resize:vertical}
 <section class="vista" id="v-panel">
   <div class="card"><h2>Ventas 📊</h2><div id="ventasBox"></div></div>
   <div class="card"><h2>Stock bajo ⚠️</h2><div id="stockBajo"></div></div>
+  <div class="card" id="cfgInfo">
+    <h2>Información de la tienda 💌</h2>
+    <p class="t-nota" style="text-align:left;margin:0 0 6px">Lo que escribas aquí aparece en Inicio. Deja vacío lo que no uses.</p>
+    <label for="iHorario">Horario</label><input id="iHorario" maxlength="120" placeholder="Lunes a sábado, 9:00 a.m. – 6:00 p.m.">
+    <label for="iPagos">Formas de pago</label><input id="iPagos" maxlength="160" placeholder="Nequi, Daviplata, transferencia…">
+    <label for="iEnvios">Envíos</label><input id="iEnvios" maxlength="160" placeholder="Enviamos a todo el país">
+    <label for="iCambios">Cambios y devoluciones</label><input id="iCambios" maxlength="160" placeholder="Cambios dentro de los 5 días…">
+    <label for="iInsta">Instagram (link completo)</label><input id="iInsta" type="url" maxlength="200" placeholder="https://instagram.com/…">
+    <label for="iFace">Facebook (link completo)</label><input id="iFace" type="url" maxlength="200" placeholder="https://facebook.com/…">
+    <label for="iTiktok">TikTok (link completo)</label><input id="iTiktok" type="url" maxlength="200" placeholder="https://tiktok.com/@…">
+    <button class="btn" id="iGuardar">Guardar información 💾</button>
+  </div>
+  <div class="card"><h2>Respaldo en Excel 💾</h2><p class="t-nota" style="text-align:left;margin:0 0 6px">Descarga tus datos como copia de seguridad.</p><button class="btn mini" id="expPedidos">⬇️ Pedidos</button><button class="btn mini sec" id="expProductos">⬇️ Productos</button></div>
   <div class="card">
     <h2>Agregar producto 🎁</h2>
     <label for="pNombre">Nombre</label><input id="pNombre" maxlength="60">
@@ -902,6 +933,10 @@ function escucharPedidos(){
     },()=>aviso('No se pudieron cargar los pedidos'));
   }else if(!isAdmin && offPedidos){ offPedidos(); offPedidos = null; pedidos = []; pintarPedidos(); }
 }
+function avisoTotal(p){
+  const calc=(p.items||[]).reduce((a,i)=>a+(Number(i.cant)||0)*(Number(i.precio)||0),0)+(Number(p.envio)||0);
+  return Math.abs(calc-(Number(p.total)||0))>0.5?`<div class="t-nota" style="color:#d94b6a;font-weight:700;text-align:left">⚠️ El total no coincide con los productos (debería ser ${dinero(calc)}). Revísalo antes de confirmar.</div>`:'';
+}
 function pintarPedidos(){
   const est = p => p.estado || 'pendiente';
   const c = e => pedidos.filter(p=>est(p)===e).length;
@@ -918,7 +953,7 @@ function pintarPedidos(){
     ${p.cliente?`<p style="margin:6px 0;font-size:.9rem">👤 ${esc(p.cliente.nombre)}${p.cliente.cedula?' · CC '+esc(p.cliente.cedula):''}<br>📞 ${esc(p.cliente.telefono)}<br>🏠 ${esc(p.cliente.direccion)}, ${esc(p.cliente.barrio)}, ${esc(p.cliente.ciudad)} (${esc(p.cliente.depto)})${p.cliente.notas?'<br>📝 '+esc(p.cliente.notas):''}</p>`:''}
     ${(p.items||[]).map(i=>`<div class="t-lin"><span>${i.cant} x ${esc(i.nombre)}</span><b>${dinero(i.cant*i.precio)}</b></div>`).join('')}
     ${p.envio?`<div class="t-lin"><span>Envío 🚚</span><b>${dinero(p.envio)}</b></div>`:''}
-    <div class="total"><span>Total</span><span>${dinero(p.total)}</span></div>
+    ${avisoTotal(p)}<div class="total"><span>Total</span><span>${dinero(p.total)}</span></div>
     <div>${e==='pendiente'?`<button class="btn mini" data-ped="envio:${p.id}">🚚 Marcar enviado</button><button class="btn mini" data-ped="hecho:${p.id}">✅ Marcar realizado</button><button class="btn mini rojo" data-ped="cancel:${p.id}">❌ Cancelar</button>`:''}${e==='enviado'?`<button class="btn mini" data-ped="hecho:${p.id}">✅ Marcar realizado</button><button class="btn mini sec" data-ped="pend:${p.id}">↩️ Volver a pendiente</button><button class="btn mini rojo" data-ped="cancel:${p.id}">❌ Cancelar</button>`:''}${e==='entregado'?`<button class="btn mini sec" data-ped="pend:${p.id}">↩️ Volver a pendiente</button>`:''}</div></article>`;
   }).join('') || '<div class="vacio">No hay pedidos aquí 🧸</div>';
   pintarVentas();
@@ -950,7 +985,11 @@ document.addEventListener('click',async e=>{
 
 // ===== Catálogo =====
 function stockDe(p){return p&&Number.isFinite(p.stock)?p.stock:null}
-function tarjeta(p){const s=stockDe(p);return `<article class="prod" data-det="${p.id}"><div class="foto">${p.foto?`<img src="${esc(p.foto)}" alt="${esc(p.nombre)}">`:'🎀'}${nF(p)>1?`<span class="nfotos">📷 ${nF(p)}</span>`:''}</div><div class="info"><span class="cat">${esc(p.categoria)}</span><h3>${esc(p.nombre)}</h3><p class="desc">${esc(p.descripcion)}</p><span class="precio">${dinero(p.precio)}</span>${s!==null?`<span class="stock ${s<=0?'agotado':''}">${s<=0?'Agotado':'Quedan '+s}</span>`:''}<br><button class="btn mini" data-cart="add:${p.id}" ${s!==null&&s<=0?'disabled':''}>${p.variantes&&p.variantes.opciones?'Elegir opción 🎀':'Agregar 🛒'}</button>${isAdmin?`<button class="btn mini sec" data-toggle-oculto="${p.id}">${p.oculto?'👁️ Mostrar':'🙈 Ocultar'}</button><button class="btn mini" data-edit-prod="${p.id}">✏️ Editar</button><button class="btn mini sec" data-add-fotos="${p.id}">+ Fotos</button><button class="btn mini sec" data-stock-prod="${p.id}">Stock</button><button class="btn mini rojo" data-del-prod="${p.id}">Eliminar</button>`:''}</div></article>`}
+function etiqueta(p){const s=stockDe(p);
+  if(s!==null&&s>0&&s<=3)return '<span class="etq ult">¡Últimas!</span>';
+  const t=p.creado&&p.creado.toDate?p.creado.toDate().getTime():0;
+  return t&&Date.now()-t<7*864e5&&!(s!==null&&s<=0)?'<span class="etq nue">Nuevo ✨</span>':''}
+function tarjeta(p){const s=stockDe(p);return `<article class="prod" data-det="${p.id}"><div class="foto">${p.foto?`<img src="${esc(p.foto)}" alt="${esc(p.nombre)}" loading="lazy" decoding="async">`:'🎀'}${nF(p)>1?`<span class="nfotos">📷 ${nF(p)}</span>`:''}${etiqueta(p)}</div><div class="info"><span class="cat">${esc(p.categoria)}</span><h3>${esc(p.nombre)}</h3><p class="desc">${esc(p.descripcion)}</p><span class="precio">${dinero(p.precio)}</span>${s!==null?`<span class="stock ${s<=0?'agotado':''}">${s<=0?'Agotado':'Quedan '+s}</span>`:''}<br><button class="btn mini" data-cart="add:${p.id}" ${s!==null&&s<=0?'disabled':''}>${p.variantes&&p.variantes.opciones?'Elegir opción 🎀':'Agregar 🛒'}</button>${isAdmin?`<button class="btn mini sec" data-toggle-oculto="${p.id}">${p.oculto?'👁️ Mostrar':'🙈 Ocultar'}</button><button class="btn mini" data-edit-prod="${p.id}">✏️ Editar</button><button class="btn mini sec" data-add-fotos="${p.id}">+ Fotos</button><button class="btn mini sec" data-stock-prod="${p.id}">Stock</button><button class="btn mini rojo" data-del-prod="${p.id}">Eliminar</button>`:''}</div></article>`}
 function pintarProductos(){
   const q=norm($('#buscar').value||''), vis=visibles();
   const cats=categorias();
@@ -960,10 +999,12 @@ function pintarProductos(){
   $('#panelCats').innerHTML=htmlCats; $('#catFila').innerHTML=htmlCats;
   const act=cats.find(c=>c.k===catSel);
   $('#catActiva').innerHTML=act?`<p style="margin:10px 0 0">Categoría: <span class="chip on">${esc(act.n)}</span> <button class="btn mini sec" data-cat="">Quitar filtro</button></p>`:'';
+  const o=$('#orden').value, ag=x=>{const t=stockDe(x);return t!==null&&t<=0?1:0}, pr=x=>Number(x.precio)||0;
+  lista.sort((a,b)=>ag(a)-ag(b)||(o==='menor'?pr(a)-pr(b):o==='mayor'?pr(b)-pr(a):o==='az'?String(a.nombre).localeCompare(String(b.nombre),'es'):0));
   $('#productos').innerHTML=lista.map(tarjeta).join('')||'<div class="vacio" style="grid-column:1/-1">Aún no hay productos. ¡Pronto llegarán cositas lindas! 🧸</div>';
   $('#novedades').innerHTML=vis.slice(0,4).map(tarjeta).join('')||'<div class="vacio" style="grid-column:1/-1">Muy pronto verás productos aquí 🌟</div>';
 }
-$('#buscar').oninput=pintarProductos;
+$('#buscar').oninput=pintarProductos; $('#orden').onchange=pintarProductos;
 function claveCat(c){return String(c||'General').trim().toLowerCase()}
 function categorias(){
   const m=new Map();
@@ -1402,7 +1443,7 @@ $('#btnEnvio').onclick = async ()=>{
   });
   if(malo) return aviso('Revisa esta línea: '+malo);
   try{
-    await db.collection('config').doc('tienda').set({base:parseInt($('#envBase').value,10)||0, gratisDesde:parseInt($('#envGratis').value,10)||0, ciudades});
+    await db.collection('config').doc('tienda').set({base:parseInt($('#envBase').value,10)||0, gratisDesde:parseInt($('#envGratis').value,10)||0, ciudades},{merge:true});
     aviso('Envíos guardados 🚚');
   }catch(e){ console.error(e); aviso('No se pudo guardar. ¿Pegaste las reglas nuevas?'); }
 };
@@ -1435,6 +1476,95 @@ document.addEventListener('click', async e=>{
 });
 // ---- App instalable ----
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+<a id="wafab" target="_blank" rel="noopener" aria-label="Escríbenos por WhatsApp">💬</a>
+<script>
+// ====== Información de la tienda (edita los textos; deja '' lo que no uses) ======
+const INFO = {
+  horario: '',      // Ej: 'Lunes a sábado, 9:00 a.m. – 6:00 p.m.'
+  pagos: '',        // Ej: 'Nequi, Daviplata, transferencia o contra entrega'
+  envios: 'Enviamos a todo el país; la tarifa la ves al armar tu pedido 🚚',
+  cambios: '',      // Ej: 'Cambios dentro de los 5 días siguientes a la entrega'
+  instagram: '',    // Ej: 'https://instagram.com/tuusuario'
+  facebook: '',
+  tiktok: ''
+};
+const wa = 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent('¡Hola Minidrey! 🎀 Quisiera más información.');
+$('#wafab').href = wa;
+function pintarInfo(){
+  const L = [];
+  if(INFO.horario) L.push('🕒 <b>Horario:</b> ' + esc(INFO.horario));
+  if(INFO.pagos) L.push('💳 <b>Pagos:</b> ' + esc(INFO.pagos));
+  if(INFO.envios) L.push('🚚 <b>Envíos:</b> ' + esc(INFO.envios));
+  if(INFO.cambios) L.push('🔄 <b>Cambios:</b> ' + esc(INFO.cambios));
+  L.push('💬 <a href="' + wa + '" target="_blank" rel="noopener">Escríbenos por WhatsApp</a>');
+  [['instagram','Instagram'],['facebook','Facebook'],['tiktok','TikTok']].forEach(([k,n])=>{ if(/^https:\/\//.test(INFO[k])) L.push('🔗 <a href="' + esc(INFO[k]) + '" target="_blank" rel="noopener">' + n + '</a>'); });
+  $('#infoTienda').innerHTML = '<h2>Información 💌</h2>' + L.map(x=>'<p class="info-l">' + x + '</p>').join('');
+}
+pintarInfo();
+const IDS_INFO = {horario:'#iHorario', pagos:'#iPagos', envios:'#iEnvios', cambios:'#iCambios', instagram:'#iInsta', facebook:'#iFace', tiktok:'#iTiktok'};
+db.collection('config').doc('tienda').onSnapshot(sn=>{
+  const d = sn.exists && sn.data().info;
+  if(d && typeof d === 'object') Object.keys(IDS_INFO).forEach(k=>{ if(typeof d[k] === 'string') INFO[k] = d[k]; });
+  pintarInfo();
+  if(!$('#cfgInfo').contains(document.activeElement)) Object.keys(IDS_INFO).forEach(k=>{ $(IDS_INFO[k]).value = INFO[k] || ''; });
+}, ()=>{});
+$('#iGuardar').onclick = async () => {
+  if(!isAdmin) return aviso('Solo la administradora puede editar 🎀');
+  const info = {}; let mal = '';
+  Object.keys(IDS_INFO).forEach(k=>{
+    const v = $(IDS_INFO[k]).value.trim();
+    if(['instagram','facebook','tiktok'].includes(k) && v && !/^https:\/\//.test(v)) mal = k;
+    info[k] = v;
+  });
+  if(mal) return aviso('El link de ' + mal + ' debe empezar con https:// 🔗');
+  const b = $('#iGuardar'); b.disabled = true;
+  try{ await db.collection('config').doc('tienda').set({info},{merge:true}); aviso('Información guardada 💌'); }
+  catch(e){ aviso('No se pudo guardar. Revisa las reglas de Firestore'); }
+  b.disabled = false;
+};
+
+// ====== Respaldo en Excel (CSV) ======
+(function(){
+  const cel = v => { v = String(v==null?'':v).replace(/\r?\n/g,' '); if(/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g,'""') + '"'; };
+  function bajar(nombre, filas){
+    const txt = '\ufeff' + filas.map(f=>f.map(cel).join(';')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([txt],{type:'text/csv;charset=utf-8'}));
+    a.download = nombre + '-' + new Date().toISOString().slice(0,10) + '.csv';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  }
+  const fecha = t => t && t.toDate ? t.toDate().toLocaleString('es-CO') : '';
+  $('#expPedidos').onclick = () => {
+    if(!isAdmin) return;
+    if(!pedidos.length) return aviso('Aún no hay pedidos para descargar');
+    const f = [['Código','Fecha','Estado','Cuenta','Correo','Nombre','Cédula','Teléfono','Dirección','Barrio','Ciudad','Departamento','Notas','Productos','Envío','Total']];
+    pedidos.forEach(p=>{ const c = p.cliente||{};
+      f.push([p.codigo,fecha(p.creado),p.estado||'pendiente',p.nombre,p.email,c.nombre,c.cedula,c.telefono,c.direccion,c.barrio,c.ciudad,c.depto,c.notas,(p.items||[]).map(i=>i.cant+' x '+i.nombre).join(' | '),p.envio||0,p.total||0]); });
+    bajar('pedidos-minidrey', f);
+  };
+  $('#expProductos').onclick = () => {
+    if(!isAdmin) return;
+    if(!productos.length) return aviso('Aún no hay productos para descargar');
+    const f = [['Nombre','Categoría','Precio','Stock','Oculto','Descripción']];
+    productos.forEach(p=>f.push([p.nombre,p.categoria,p.precio,Number.isFinite(p.stock)?p.stock:'',p.oculto?'Sí':'No',p.descripcion]));
+    bajar('productos-minidrey', f);
+  };
+})();
+
+// ====== Instalar como app ======
+(function(){
+  let ev = null; const b = $('#btnInstalar');
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), app = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if(app) return;
+  window.addEventListener('beforeinstallprompt', e=>{ e.preventDefault(); ev = e; b.hidden = false; });
+  window.addEventListener('appinstalled', ()=>{ b.hidden = true; ev = null; });
+  if(ios) b.hidden = false;
+  b.onclick = async () => {
+    if(ev){ ev.prompt(); await ev.userChoice.catch(()=>{}); ev = null; b.hidden = true; }
+    else aviso('En iPhone: toca Compartir y luego "Agregar a pantalla de inicio" 📲');
+  };
+})();
 </script>
 </body>
 </html>
