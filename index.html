@@ -141,14 +141,7 @@ textarea{min-height:80px;resize:vertical}
 .btn.mini{padding:4px 12px;font-size:.85rem;margin:6px 6px 0 0;box-shadow:none}
 .btn.rojo{background:#d94b6a}
 .fila{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-/* Foro */
-.post .quien{display:flex;align-items:center;gap:8px;font-weight:700}
-.avatar{width:36px;height:36px;border-radius:50%;background:var(--rosa);display:grid;place-items:center;color:#fff;font-family:'Fredoka';font-weight:700}
-.post .hora{font-size:.75rem;color:#9b7aa8;font-weight:400}
-.post p{margin:10px 0;white-space:pre-wrap;word-break:break-word}
-.post img.f{width:100%;border-radius:20px;max-height:380px;object-fit:cover}
 .coment{background:var(--suave);border-radius:16px;padding:6px 12px;margin-top:6px;font-size:.9rem}
-.admin-tag{background:var(--lila);color:#fff;border-radius:999px;padding:0 8px;font-size:.7rem;margin-left:4px}
 /* Visor de fotos con zoom */
 .prod[data-det]{cursor:pointer}.prod .foto{position:relative}
 .nfotos{position:absolute;right:8px;bottom:8px;background:rgba(74,36,89,.75);color:#fff;border-radius:999px;padding:2px 10px;font-size:.78rem;font-family:'Fredoka',sans-serif;pointer-events:none}
@@ -273,7 +266,6 @@ textarea{min-height:80px;resize:vertical}
   <div class="menu-top"><span>Menú 🎀</span><button class="btn mini rojo" id="btnCerrarMenu" aria-label="Cerrar menú" style="margin:0">✕</button></div>
   <button class="chip on" data-v="inicio">🏠 Inicio</button>
   <button class="chip" data-v="catalogo">🛍️ Catálogo</button>
-  <button class="chip" data-v="foro">💬 Comunidad</button>
   <button class="chip" data-v="pedidos" id="tabPedidos" hidden>🧾 Pedidos</button>
   <button class="chip" data-v="mispedidos" id="tabMisPedidos" hidden>📦 Mis pedidos</button>
   <button class="chip" data-v="panel" id="tabPanel" hidden>⚙️ Panel</button>
@@ -302,19 +294,6 @@ textarea{min-height:80px;resize:vertical}
     <div id="catActiva"></div>
   </div>
   <div class="grid" id="productos"></div>
-</section>
-
-<!-- FORO -->
-<section class="vista" id="v-foro">
-  <div class="card" id="nuevoPost">
-    <h2>Cuéntanos algo 💌</h2>
-    <div id="avisoVerif" class="t-nota" style="text-align:left" hidden>📧 Verifica tu correo para publicar y comentar. <button class="btn mini sec" id="btnReenviar">Reenviar correo</button><button class="btn mini" id="btnYaVerif">Ya verifiqué ✅</button></div>
-    <textarea id="postTexto" maxlength="600" placeholder="Comparte una opinión, una foto o una pregunta"></textarea>
-    <label for="postFoto">Foto (opcional) 📸</label>
-    <input type="file" id="postFoto" accept="image/*">
-    <button class="btn" id="btnPost">Publicar</button>
-  </div>
-  <div id="posts"></div>
 </section>
 
 <!-- MIS PEDIDOS (clientas) -->
@@ -488,17 +467,6 @@ textarea{min-height:80px;resize:vertical}
     <p style="margin:14px 0 0"><button class="btn mini rojo" id="eaCancelar">Cancelar</button></p>
   </div>
 </div>
-<div class="modal alta" id="modalEditPost">
-  <div class="card">
-    <h2>Editar publicación ✏️</h2>
-    <label for="epTexto">Texto</label><textarea id="epTexto" maxlength="600"></textarea>
-    <div id="epFotoAct"></div>
-    <label for="epFoto">Cambiar foto (opcional)</label><input type="file" id="epFoto" accept="image/*">
-    <label class="ed-chk"><input type="checkbox" id="epQuitar"> Quitar la foto actual</label>
-    <button class="btn" id="epGuardar">Guardar cambios 💾</button>
-    <p style="margin:14px 0 0"><button class="btn mini rojo" id="epCancelar">Cancelar</button></p>
-  </div>
-</div>
 <div id="aviso" role="status"></div>
 <button id="btnMusica" aria-label="Poner la música" title="Música">🔇</button>
 <script>
@@ -661,7 +629,7 @@ const auth = firebase.auth(), db = firebase.firestore();
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let user = null, isAdmin = false, registro = false;
-let productos = [], anuncios = [], posts = [];
+let productos = [], anuncios = [];
 let pedidos = [], filtroPed = 'pendiente', offPedidos = null;
 let catSel = '';
 const norm = s => String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -910,19 +878,17 @@ auth.onAuthStateChanged(u => {
   $('#tabPedidos').hidden = !isAdmin;
   $('#tabMisPedidos').hidden = !u || isAdmin;
   if((!u||isAdmin) && $('#v-mispedidos').classList.contains('on')) ver('inicio');
-  escucharMisPedidos(); pintarVerif();
+  escucharMisPedidos();
   if(!isAdmin && $('#v-pedidos').classList.contains('on')) ver('inicio');
   escucharPedidos();
   if(!isAdmin && $('#v-panel').classList.contains('on')) ver('inicio');
-  $('#nuevoPost').style.display = u ? '' : 'none';
   pintarTodo();
 });
 
 // ===== Datos en tiempo real =====
 db.collection('productos').orderBy('creado','desc').onSnapshot(s=>{productos=s.docs.map(d=>({id:d.id,...d.data()}));pintarProductos()},()=>aviso('No se pudo cargar el catálogo'));
 db.collection('anuncios').orderBy('creado','desc').onSnapshot(s=>{anuncios=s.docs.map(d=>({id:d.id,...d.data()}));pintarAnuncios()},()=>{});
-db.collection('foro').orderBy('creado','desc').limit(50).onSnapshot(s=>{posts=s.docs.map(d=>({id:d.id,...d.data()}));pintarPosts()},()=>{});
-function pintarTodo(){pintarProductos();pintarAnuncios();pintarPosts()}
+function pintarTodo(){pintarProductos();pintarAnuncios()}
 
 // ===== Pedidos (solo administradora) =====
 function escucharPedidos(){
@@ -1023,14 +989,11 @@ document.addEventListener('click',e=>{
   catSel=b.dataset.cat; ver('catalogo'); pintarProductos();
 });
 document.addEventListener('click',async e=>{
-  const sp=e.target.dataset.stockProd, dp=e.target.dataset.delProd, da=e.target.dataset.delAnu, dpo=e.target.dataset.delPost, lk=e.target.dataset.like, cm=e.target.dataset.coment;
+  const sp=e.target.dataset.stockProd, dp=e.target.dataset.delProd, da=e.target.dataset.delAnu;
   try{
     if(sp){const p=productos.find(x=>x.id===sp); if(p){const v=prompt('Stock de '+p.nombre+' (unidades):',Number.isFinite(p.stock)?p.stock:''); if(v!==null&&v.trim()!==''){const n=parseInt(v,10); if(n>=0){await db.collection('productos').doc(sp).update({stock:n});aviso('Stock actualizado ✅')}else aviso('Escribe un número válido')}}}
     if(dp&&confirm('¿Eliminar este producto?'))await db.collection('productos').doc(dp).delete();
     if(da&&confirm('¿Eliminar este anuncio?'))await db.collection('anuncios').doc(da).delete();
-    if(dpo&&confirm('¿Eliminar esta publicación?'))await db.collection('foro').doc(dpo).delete();
-    if(lk){if(!user)return abrir();const ya=posts.find(p=>p.id===lk)?.likes?.includes(user.uid);await db.collection('foro').doc(lk).update({likes:firebase.firestore.FieldValue[ya?'arrayRemove':'arrayUnion'](user.uid)})}
-    if(cm){if(!user)return abrir();if(!user.emailVerified){pintarVerif();return aviso('Verifica tu correo para comentar 📧')}const i=document.getElementById('c-'+cm),t=i.value.trim();if(!t)return;await db.collection('foro').doc(cm).update({comentarios:firebase.firestore.FieldValue.arrayUnion({uid:user.uid,nombre:user.displayName||user.email.split('@')[0],texto:t.slice(0,300),t:Date.now()})});i.value=''}
   }catch(err){aviso('No se pudo completar la acción')}
 });
 
@@ -1062,29 +1025,6 @@ $('#btnAnuncio').onclick=async()=>{
   }catch(e){aviso('No se pudo publicar el anuncio')}
 };
 
-// ===== Comunidad (foro) =====
-function hora(t){return t&&t.toDate?t.toDate().toLocaleString('es',{dateStyle:'medium',timeStyle:'short'}):'ahora'}
-function pintarPosts(){
-  $('#posts').innerHTML=posts.map(p=>{
-    const mio=user&&p.uid===user.uid, yaLike=user&&(p.likes||[]).includes(user.uid), esAdm=(p.email||'')===ADMIN_EMAIL;
-    return `<article class="card post"><div class="quien"><span class="avatar">${esc((p.nombre||'?')[0].toUpperCase())}</span><div>${esc(p.nombre)}${esAdm?'<span class="admin-tag">Minidrey</span>':''}<div class="hora">${hora(p.creado)}${p.editado?' · editado':''}</div></div></div>
-    <p>${esc(p.texto)}</p>${p.foto?`<img class="f" src="${esc(p.foto)}" alt="Foto de ${esc(p.nombre)}">`:''}
-    <div><button class="btn mini ${yaLike?'':'sec'}" data-like="${p.id}">${yaLike?'💖':'🤍'} ${(p.likes||[]).length}</button>${isAdmin&&mio?`<button class="btn mini" data-edit-post="${p.id}">✏️ Editar</button>`:''}${mio||isAdmin?`<button class="btn mini rojo" data-del-post="${p.id}">Eliminar</button>`:''}</div>
-    ${(p.comentarios||[]).map(c=>`<div class="coment"><b>${esc(c.nombre)}:</b> ${esc(c.texto)}</div>`).join('')}
-    <div style="display:flex;gap:8px;margin-top:8px"><input id="c-${p.id}" maxlength="300" placeholder="Escribe un comentario" aria-label="Comentario"><button class="btn mini sec" style="margin:0;white-space:nowrap" data-coment="${p.id}">Enviar</button></div></article>`}).join('')
-    ||'<div class="vacio">Sé la primera persona en publicar 🌈</div>';
-}
-$('#btnPost').onclick=async()=>{
-  if(!user)return abrir();
-  if(!user.emailVerified){pintarVerif();return aviso('Verifica tu correo para publicar 📧')}
-  const t=$('#postTexto').value.trim(); if(!t&&!$('#postFoto').files[0])return aviso('Escribe algo o sube una foto');
-  $('#btnPost').disabled=true;
-  try{
-    await db.collection('foro').add({uid:user.uid,email:(user.email||'').toLowerCase(),nombre:user.displayName||user.email.split('@')[0],texto:t,foto:await foto('#postFoto'),likes:[],comentarios:[],creado:firebase.firestore.FieldValue.serverTimestamp()});
-    $('#postTexto').value='';$('#postFoto').value='';aviso('¡Publicado! 💌');
-  }catch(e){aviso('No se pudo publicar')}
-  $('#btnPost').disabled=false;
-};
 </script>
 <script>
 // ====== Carrito de compras ======
@@ -1257,7 +1197,6 @@ pintarCarrito();
 const CAPAS=[ // de la más superior a la más baja
   {id:'modalEditar',  a:()=>$('#modalEditar').classList.contains('on'),   c:()=>$('#modalEditar').classList.remove('on')},
   {id:'modalEditAnu', a:()=>$('#modalEditAnu').classList.contains('on'),  c:()=>$('#modalEditAnu').classList.remove('on')},
-  {id:'modalEditPost',a:()=>$('#modalEditPost').classList.contains('on'), c:()=>$('#modalEditPost').classList.remove('on')},
   {id:'visor',      a:()=>visor.classList.contains('on'),                 c:()=>cerrarVisor()},
   {id:'modalTicket',a:()=>$('#modalTicket').classList.contains('on'),    c:()=>$('#modalTicket').classList.remove('on')},
   {id:'modalDatos', a:()=>$('#modalDatos').classList.contains('on'),     c:()=>$('#modalDatos').classList.remove('on')},
@@ -1390,37 +1329,9 @@ document.querySelector('.dreydis').onclick = ()=>{ const h=document.querySelecto
     btn.disabled = false;
   };
 
-  // ---- Publicación de la comunidad (solo las de la administradora) ----
-  let epId = null;
-  function abrirEditPost(id){
-    const p = posts.find(x=>x.id===id); if(!p || !soloAdmin()) return;
-    if(!user || p.uid!==user.uid) return aviso('Solo puedes editar tus propias publicaciones');
-    epId = id; $('#epTexto').value = p.texto || '';
-    $('#epFoto').value = ''; $('#epQuitar').checked = false;
-    $('#epFotoAct').innerHTML = p.foto ? `<div class="ed-foto"><img src="${esc(p.foto)}" alt="Foto actual"></div>` : '';
-    $('#modalEditPost').classList.add('on');
-  }
-  $('#epCancelar').onclick = () => cerrarM('#modalEditPost');
-  $('#epGuardar').onclick = async () => {
-    if(!soloAdmin() || !epId) return;
-    const p = posts.find(x=>x.id===epId); if(!p) return;
-    const texto = $('#epTexto').value.trim();
-    const btn = $('#epGuardar'); btn.disabled = true;
-    try{
-      let fotoFinal = p.foto || '';
-      if($('#epFoto').files[0]) fotoFinal = await foto('#epFoto');
-      else if($('#epQuitar').checked) fotoFinal = '';
-      if(!texto && !fotoFinal){ btn.disabled = false; return aviso('Escribe algo o deja una foto'); }
-      await db.collection('foro').doc(epId).update({texto, foto:fotoFinal, editado:FV().serverTimestamp()});
-      cerrarM('#modalEditPost'); aviso('Publicación actualizada ✅');
-    }catch(e){ console.error(e); aviso('No se pudo guardar. ¿Pegaste las reglas nuevas de Firestore?'); }
-    btn.disabled = false;
-  };
-
   document.addEventListener('click', e => {
     const a = e.target.closest('[data-edit-prod]'); if(a) return abrirEditProd(a.dataset.editProd);
     const b = e.target.closest('[data-edit-anu]');  if(b) return abrirEditAnu(b.dataset.editAnu);
-    const c = e.target.closest('[data-edit-post]'); if(c) return abrirEditPost(c.dataset.editPost);
   });
 })();
 </script>
@@ -1510,13 +1421,6 @@ $('#btnOptimizar').onclick = async ()=>{
     }catch(e){ console.error(e); }
   }
   btn.disabled = false; aviso(k===lista.length ? 'Catálogo optimizado 🚀' : 'Se optimizaron '+k+' de '+lista.length+'. Revisa las reglas de Firestore');
-};
-// ---- Correo verificado para publicar ----
-function pintarVerif(){ const a=$('#avisoVerif'); if(a) a.hidden = !(user && !user.emailVerified); }
-$('#btnReenviar').onclick = async ()=>{ try{ await user.sendEmailVerification(); aviso('Te enviamos el correo 💌 Revisa también el spam'); }catch(e){ aviso('Espera un momento antes de pedirlo otra vez'); } };
-$('#btnYaVerif').onclick = async ()=>{
-  try{ await user.reload(); await user.getIdToken(true); user = auth.currentUser; }catch(e){}
-  pintarVerif(); aviso(user && user.emailVerified ? '¡Correo verificado! 🎉' : 'Aún no aparece verificado. Abre el enlace del correo y vuelve a intentar');
 };
 // ---- Opciones de producto y ocultar ----
 document.addEventListener('click', async e=>{
